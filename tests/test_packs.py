@@ -310,7 +310,9 @@ def test_import_mcprofile(inputs, home):
     assert res.kind == "mcprofile"
     assert res.name == "My Pack"
     assert res.files == 3
-    assert all_files(vdir) == sorted([f"{VID}.json", "config/a.toml", "mods/a.jar"])
+    assert all_files(vdir) == sorted(
+        [f"{VID}.json", packs.TL_ADDITIONAL, "config/a.toml", "mods/a.jar"]
+    )
     (prof,) = profiles(home).values()
     assert prof["name"] == "My Pack"
     assert prof["gameDir"] == f"/home/app/.minecraft/versions/{VID}"
@@ -540,6 +542,7 @@ def test_import_mrpack_happy_path(http_server, inputs, loader_home, tmp_path, no
         [
             f"{VID}.json",
             packs.MANIFEST_NAME,
+            packs.TL_ADDITIONAL,
             "config/a.toml",
             "mods/a.jar",
             "mods/b.jar",
@@ -560,6 +563,10 @@ def test_import_mrpack_happy_path(http_server, inputs, loader_home, tmp_path, no
     assert prof["name"] == "Test Pack"
     assert prof["lastVersionId"] == VID
     assert prof["gameDir"] == f"/home/app/.minecraft/versions/{VID}"
+    # TLauncher only runs its own modpacks in versions/<id>; without this the game
+    # starts in the shared folder and none of the pack's mods load.
+    extra = json.loads((gdir / packs.TL_ADDITIONAL).read_text())
+    assert extra == {"modpack": {"name": "Test Pack"}}
 
 
 @pytest.mark.parametrize("algo", ["sha1", "sha512"])
@@ -628,6 +635,7 @@ def test_import_mrpack_reimport_removes_dropped_files(http_server, inputs, loade
         [
             f"{VID}.json",
             packs.MANIFEST_NAME,
+            packs.TL_ADDITIONAL,
             "config/new.toml",
             "mods/a.jar",
             "mods/user-added.jar",
@@ -811,6 +819,61 @@ def test_upsert_profile_updates_by_name_and_avoids_id_clash(home):
     assert len(profs) == 2
     assert profs[pid]["lastVersionId"] == VID
     assert profs["My_Pack"]["lastVersionId"] == "x"
+
+
+def test_mark_own_game_dir_keeps_tlauncher_fields(loader_home):
+    extra = loader_home / "versions" / VID / packs.TL_ADDITIONAL
+    extra.write_text(json.dumps({"source": "local_version_repo", "jar": MC, "modpack": None}))
+    packs.mark_own_game_dir(loader_home, VID, "My Pack")
+    assert json.loads(extra.read_text()) == {
+        "source": "local_version_repo",
+        "jar": MC,
+        "modpack": {"name": "My Pack"},
+    }
+    # Renaming keeps whatever else TLauncher stored on the modpack.
+    data = json.loads(extra.read_text())
+    data["modpack"]["memory"] = 4096
+    extra.write_text(json.dumps(data))
+    packs.mark_own_game_dir(loader_home, VID, "Renamed")
+    assert json.loads(extra.read_text())["modpack"] == {"name": "Renamed", "memory": 4096}
+
+
+def test_mark_own_game_dir_uses_version_json_when_it_has_tlauncher_fields(loader_home):
+    # TLauncher ignores TLauncherAdditional.json once the version json has any of
+    # its fields (old Forge jsons carry "jar"), so the marker must go there instead.
+    vjson = loader_home / "versions" / VID / f"{VID}.json"
+    vjson.write_text(json.dumps({"id": VID, "jar": MC}))
+    packs.mark_own_game_dir(loader_home, VID, "My Pack")
+    assert json.loads(vjson.read_text())["modpack"] == {"name": "My Pack"}
+    assert not (loader_home / "versions" / VID / packs.TL_ADDITIONAL).exists()
+
+
+def test_mark_own_game_dir_ignores_missing_or_broken_version(home, loader_home):
+    packs.mark_own_game_dir(home, "not-installed", "X")
+    assert not (home / "versions" / "not-installed").exists()
+    vjson = loader_home / "versions" / VID / f"{VID}.json"
+    vjson.write_text("{not json")
+    packs.mark_own_game_dir(loader_home, VID, "X")
+    assert not (loader_home / "versions" / VID / packs.TL_ADDITIONAL).exists()
+
+
+def test_mark_installed_packs_fixes_packs_from_older_imports(loader_home):
+    gdir = loader_home / "versions" / VID
+    (gdir / packs.MANIFEST_NAME).write_text(json.dumps({"name": "Old Pack", "files": []}))
+    packs.mark_installed_packs(loader_home)
+    assert json.loads((gdir / packs.TL_ADDITIONAL).read_text()) == {"modpack": {"name": "Old Pack"}}
+    # Nothing to do the second time, so the file isn't rewritten.
+    before = (gdir / packs.TL_ADDITIONAL).stat().st_mtime_ns
+    packs.mark_installed_packs(loader_home)
+    assert (gdir / packs.TL_ADDITIONAL).stat().st_mtime_ns == before
+
+
+def test_upsert_profile_marks_only_a_versions_own_folder(loader_home):
+    packs.upsert_profile(loader_home, "Shared", VID, loader_home)
+    packs.upsert_profile(loader_home, "Plain", VID, None)
+    assert not (loader_home / "versions" / VID / packs.TL_ADDITIONAL).exists()
+    packs.upsert_profile(loader_home, "Own", VID, loader_home / "versions" / VID)
+    assert (loader_home / "versions" / VID / packs.TL_ADDITIONAL).exists()
 
 
 def test_list_modded_versions(loader_home):

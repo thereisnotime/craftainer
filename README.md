@@ -343,10 +343,13 @@ modpack format, what Prism, ATLauncher and the Modrinth App use) and press OK. T
    installer inside the launcher image; Fabric and Quilt use their official metadata),
 2. downloads every mod and checks it against the pack's sha512/sha1 hashes,
 3. applies the pack's files (configs, a pre-added server list, extra jars),
-4. creates a profile whose game folder is `home/versions/<loader-version>/`, so its mods,
-   configs and worlds never mix with other versions.
+4. gives the pack its own game folder, `home/versions/<loader-version>/`, so its mods,
+   configs and worlds never mix with other versions. TLauncher only uses a per-version
+   folder for its own modpacks, so the import marks the version as one.
 
-Then start, pick that version in TLauncher and play. Afterwards it offers to give
+Then start, pick that version in TLauncher (it's listed by its version id, e.g.
+`neoforge-21.1.267`) and play. Packs imported with an older Craftainer are fixed the
+next time you press Start. Afterwards it offers to give
 Minecraft enough RAM for the pack (4 GB, 6 GB for 80+ mods), kept below the container cap.
 
 **Updates.** The launcher remembers where each pack came from. At startup it quietly checks

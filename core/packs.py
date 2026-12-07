@@ -290,6 +290,53 @@ def _save_profiles(home: Path, data: dict) -> None:
     tmp.replace(f)
 
 
+# Fields TLauncher keeps in a version's TLauncherAdditional.json. It reads that file only
+# when the version json itself has none of these (TlauncherUtil.notHasAnyAdditionalTLauncherField).
+TL_ADDITIONAL = "TLauncherAdditional.json"
+TL_ADDITIONAL_KEYS = ("jar", "modpack", "modsLibraries", "additionalFiles")
+
+
+def _read_json_object(f: Path) -> dict:
+    try:
+        data = json.loads(f.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _write_json(f: Path, data: dict) -> None:
+    tmp = f.with_name(f.name + ".tmp")
+    tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    tmp.replace(f)
+
+
+def mark_own_game_dir(home: Path, version_id: str, name: str) -> None:
+    """
+    Make TLauncher run a version with --gameDir versions/<id>.
+
+    TLauncher ignores gameDir in launcher_profiles.json and starts every version in the
+    shared .minecraft, except its own modpacks (a `modpack` object in the version's
+    TLauncher fields), which run in versions/<id>. A modpack entry without `version`
+    skips TLauncher's own mod downloads, so this only changes the game folder.
+    """
+    version_dir = Path(home) / "versions" / version_id
+    target = version_dir / f"{version_id}.json"
+    data = _read_json_object(target)
+    if not data:
+        return
+    if not any(k in data for k in TL_ADDITIONAL_KEYS):
+        target = version_dir / TL_ADDITIONAL
+        data = _read_json_object(target)
+    modpack = data.get("modpack")
+    if isinstance(modpack, dict) and modpack.get("name") == name:
+        return
+    if not isinstance(modpack, dict):
+        modpack = {}
+    modpack["name"] = name
+    data["modpack"] = modpack
+    _write_json(target, data)
+
+
 def upsert_profile(home: Path, name: str, version_id: str, game_dir: Path | None) -> str:
     """Add or update a TLauncher profile by name. Returns the profile id."""
     data = _load_profiles(home)
@@ -309,6 +356,9 @@ def upsert_profile(home: Path, name: str, version_id: str, game_dir: Path | None
     profile["lastUsed"] = now
     if game_dir is not None:
         profile["gameDir"] = container_path(home, game_dir)
+        # TLauncher only honours a per-version folder, and only for its modpacks.
+        if Path(game_dir).resolve() == (Path(home) / "versions" / version_id).resolve():
+            mark_own_game_dir(home, version_id, name)
     _save_profiles(home, data)
     return str(profile_id)
 
@@ -512,6 +562,12 @@ def list_installed_packs(home: Path = HOME_DIR) -> list[InstalledPack]:
             )
         )
     return packs
+
+
+def mark_installed_packs(home: Path = HOME_DIR) -> None:
+    """Give packs imported before mark_own_game_dir() existed their own game folder."""
+    for pack in list_installed_packs(home):
+        mark_own_game_dir(home, pack.version_id, pack.name)
 
 
 def find_pack(home: Path, name: str) -> InstalledPack | None:
