@@ -174,25 +174,10 @@ tail -f ./tlauncher-data/logs/tlauncher/tlauncher_*.log
 
 ## Version-Specific Game Folders
 
-A version can have its own game folder: TLauncher then starts the game with
-`--gameDir /home/app/.minecraft/versions/<id>`, so that version gets its own `mods/`,
-`config/`, `saves/`, `options.txt` and logs.
-
-TLauncher (2.9382 checked) decides this per version, not per profile: it ignores `gameDir`
-in `launcher_profiles.json` and only uses `versions/<id>` for its own modpacks, meaning a
-version whose TLauncher fields contain a `modpack` object. Every other version runs in the
-shared `.minecraft` (`minecraft.gamedir`). Imports therefore write a minimal entry into
-`versions/<id>/TLauncherAdditional.json`, keeping whatever TLauncher stored there:
-
-```json
-{"modpack": {"name": "Zone09 MC02"}}
-```
-
-TLauncher reads that file only when the version json has none of `jar`, `modpack`,
-`modsLibraries` and `additionalFiles`; otherwise the entry goes into the version json. With
-no `version` inside `modpack`, TLauncher's own mod downloads are skipped, so the entry only
-changes the game folder. Packs imported before this was added get it the next time the
-container starts (`core/packs.mark_installed_packs()`).
+A profile can have its own game folder (`gameDir` in `launcher_profiles.json`). TLauncher
+then starts the game with `--gameDir /home/app/.minecraft/versions/<id>`, so that version
+gets its own `mods/`, `config/`, `saves/`, `options.txt` and logs. This is verified from a
+real session log (`versions/MC02/logs/latest.log`).
 
 Modpacks imported from a `.mrpack` use this layout: `versions/<loader-version>/` holds the
 pack's mods and configs plus a `.mrpack-files.json` manifest (pack name, version, source
@@ -227,9 +212,7 @@ TLauncher's first run.
 
 **Location:** `./home/launcher_profiles.json`
 
-Profiles (name, `lastVersionId`, optional `gameDir`). Written by profile/modpack imports. TLauncher
-2.9382 doesn't read this file (it keeps its own `TlauncherProfiles.json`); the game folder comes
-from `TLauncherAdditional.json` (see Version-Specific Game Folders).
+Profiles (name, `lastVersionId`, optional `gameDir`). Written by profile/modpack imports.
 
 **Location:** `./home/TlauncherProfiles.json`
 

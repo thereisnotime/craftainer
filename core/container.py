@@ -11,7 +11,6 @@ from typing import Any
 
 from .composer import build_compose_command, build_compose_env
 from .config import normalize_java
-from .packs import mark_installed_packs
 
 IMAGE_NAME = "tlauncher-java"
 CONTAINER_NAME = "tlauncher"
@@ -94,11 +93,6 @@ class ContainerManager:
 
         cmd = build_compose_command(self.config, "up", extra_args)
         env = build_compose_env(self.config)
-        # TLauncher reads version files at startup, so packs must be marked before it runs.
-        try:
-            mark_installed_packs()
-        except OSError:
-            pass
         # Only logs written after this point count as "this run started".
         self._started_since = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 2))
 
