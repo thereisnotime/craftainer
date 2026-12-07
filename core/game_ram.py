@@ -12,6 +12,11 @@ from pathlib import Path
 
 PROPERTIES = Path(__file__).resolve().parent.parent / "tlauncher-data" / "tlauncher-2.0.properties"
 RAM_KEY = "minecraft.memory.ram3"
+# TLauncher clears the whole file on startup unless settings.version matches its own
+# (ConfigurationDefaults.getVersion(), 3 in TLauncher 2.9382). A file Craftainer creates
+# before TLauncher's first run must carry it, or the RAM set here is thrown away.
+SETTINGS_VERSION_KEY = "settings.version"
+SETTINGS_VERSION = 3
 HEADROOM_MB = 1536  # JVM overhead + TLauncher's own window
 MODPACK_RAM_MB = 4096
 BIG_MODPACK_RAM_MB = 6144
@@ -50,15 +55,19 @@ def set_game_ram(mb: int, props: Path = PROPERTIES) -> None:
     """
     props = Path(props)
     lines = props.read_text(encoding="utf-8").splitlines() if props.exists() else []
-    out, found = [], False
+    out, found, has_version = [], False, False
     for line in lines:
-        if line.partition("=")[0].strip() == RAM_KEY:
+        key = line.partition("=")[0].strip()
+        has_version = has_version or key == SETTINGS_VERSION_KEY
+        if key == RAM_KEY:
             out.append(f"{RAM_KEY}={int(mb)}")
             found = True
         else:
             out.append(line)
     if not found:
         out.append(f"{RAM_KEY}={int(mb)}")
+    if not has_version:
+        out.append(f"{SETTINGS_VERSION_KEY}={SETTINGS_VERSION}")
     props.parent.mkdir(parents=True, exist_ok=True)
     tmp = props.with_suffix(".properties.tmp")
     tmp.write_text("\n".join(out) + "\n", encoding="utf-8")

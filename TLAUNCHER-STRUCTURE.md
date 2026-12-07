@@ -221,7 +221,9 @@ cp MyMod.jar ./home/versions/1.20.1-forge-47.2.0/mods/
 TLauncher's own settings. Notable keys: `minecraft.memory.ram3` (Minecraft's RAM in MB,
 also set by `./minecraft.py game-ram`), `login.version.game` (last selected version),
 `minecraft.gamedir`. TLauncher rewrites this file when it exits, so edit it only while it
-isn't running.
+isn't running. On startup it clears the whole file unless `settings.version` matches its own
+(3 in 2.9382), so `game-ram` adds `settings.version=3` when it creates the file before
+TLauncher's first run.
 
 **Location:** `./home/launcher_profiles.json`
 

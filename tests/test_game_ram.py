@@ -20,6 +20,22 @@ def test_get_and_set_preserve_other_lines(tmp_path):
     assert "locale1=en" in text and "minecraft.size=925;530" in text and text.count("ram3") == 1
 
 
+def test_set_before_tlauncher_ever_ran_survives_its_first_start(tmp_path):
+    # TLauncher wipes a settings file whose settings.version isn't its own, which
+    # used to throw away RAM set right after the first modpack import.
+    props = tmp_path / "tlauncher-2.0.properties"
+    game_ram.set_game_ram(4096, props)
+    lines = props.read_text().splitlines()
+    assert lines == ["minecraft.memory.ram3=4096", "settings.version=3"]
+
+
+def test_set_keeps_tlauncher_settings_version(tmp_path):
+    props = tmp_path / "tlauncher-2.0.properties"
+    props.write_text("settings.version=4\nminecraft.memory.ram3=5461\n")
+    game_ram.set_game_ram(4096, props)
+    assert props.read_text().splitlines() == ["settings.version=4", "minecraft.memory.ram3=4096"]
+
+
 def test_get_missing_file_and_key(tmp_path):
     assert game_ram.get_game_ram(tmp_path / "nope") is None
     props = tmp_path / "p"
