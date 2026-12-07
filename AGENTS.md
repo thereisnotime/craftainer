@@ -41,9 +41,14 @@ builds the image with Java 21 and 25 under docker and podman.
 - **Archives are untrusted.** Anything read from a zip/.mrpack/URL goes through
   `core/packs.safe_join()` / `_safe_name()`. Never build a path from archive data or
   metadata directly. Downloads verify size and hashes; HTML responses are refused.
-- **TLauncher layout:** a profile with its own `gameDir` runs with
-  `--gameDir /home/app/.minecraft/versions/<id>` (verified from real logs). Modpacks live
-  there with a `.mrpack-files.json` manifest. TLauncher rewrites
+- **TLauncher layout:** TLauncher ignores `gameDir` in `launcher_profiles.json` and fills
+  `${game_directory}` with the shared `.minecraft` for every version. So
+  `core/packs.pin_game_dir()` writes the folder into the version json itself as the literal
+  `--gameDir /home/app/.minecraft/versions/<id>`, flattening the vanilla parent first
+  (`upsert_profile()` calls it for profiles with their own folder; `start` repairs older
+  imports). Don't mark versions as TLauncher modpacks instead: without TLauncher's full
+  modpack data it crashes on load and renames the folder to `<id>_error_version_<date>`.
+  Modpacks live in `versions/<id>` with a `.mrpack-files.json` manifest. TLauncher rewrites
   `tlauncher-data/tlauncher-2.0.properties` on exit, so only edit it (e.g. game RAM) while
   the `tlauncher` container isn't running.
 - **Game RAM vs container cap:** Minecraft's heap (`minecraft.memory.ram3`) must stay

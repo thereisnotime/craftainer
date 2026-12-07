@@ -15,6 +15,27 @@ MC = "1.21.1"
 FABRIC = "0.16.5"
 VID = f"fabric-loader-{FABRIC}-{MC}"
 JAR = "application/java-archive"
+GAME_DIR = f"/home/app/.minecraft/versions/{VID}"
+VANILLA_JSON = {
+    "id": MC,
+    "mainClass": "net.minecraft.client.main.Main",
+    "assets": "17",
+    "arguments": {
+        "game": ["--gameDir", "${game_directory}", "--version", "${version_name}"],
+        "jvm": ["-Djava.library.path=${natives_directory}"],
+    },
+    "libraries": [{"name": "com.mojang:authlib:6.0.54"}, {"name": "org.ow2.asm:asm:9.6"}],
+}
+LOADER_JSON = {
+    "id": VID,
+    "inheritsFrom": MC,
+    "mainClass": "net.fabricmc.loader.impl.launch.knot.KnotClient",
+    "arguments": {"game": [], "jvm": ["-DFabricMcEmu= net.minecraft.client.main.Main "]},
+    "libraries": [
+        {"name": "org.ow2.asm:asm:9.9"},
+        {"name": f"net.fabricmc:fabric-loader:{FABRIC}"},
+    ],
+}
 
 
 # ── helpers ──────────────────────────────────────────────────────────────────
@@ -75,8 +96,17 @@ def loader_home(home):
     so ensure_loader() never goes to the network."""
     vdir = home / "versions" / VID
     vdir.mkdir(parents=True)
-    (vdir / f"{VID}.json").write_text(json.dumps({"id": VID, "inheritsFrom": MC}))
+    (vdir / f"{VID}.json").write_text(json.dumps(LOADER_JSON))
+    vanilla = home / "versions" / MC
+    vanilla.mkdir()
+    (vanilla / f"{MC}.json").write_text(json.dumps(VANILLA_JSON))
     return home
+
+
+@pytest.fixture(autouse=True)
+def no_mojang(monkeypatch):
+    """Nothing here may fetch Mojang's version list unless a test serves it itself."""
+    monkeypatch.setattr(packs, "VANILLA_MANIFEST", "http://127.0.0.1:9/blocked")
 
 
 # ── safe_join ────────────────────────────────────────────────────────────────
@@ -560,6 +590,10 @@ def test_import_mrpack_happy_path(http_server, inputs, loader_home, tmp_path, no
     assert prof["name"] == "Test Pack"
     assert prof["lastVersionId"] == VID
     assert prof["gameDir"] == f"/home/app/.minecraft/versions/{VID}"
+    # TLauncher ignores the profile's gameDir, so the version json carries it.
+    vjson = json.loads((gdir / f"{VID}.json").read_text())
+    assert "inheritsFrom" not in vjson
+    assert vjson["arguments"]["game"][:2] == ["--gameDir", GAME_DIR]
 
 
 @pytest.mark.parametrize("algo", ["sha1", "sha512"])
@@ -572,7 +606,9 @@ def test_import_mrpack_wrong_hash_fails_and_leaves_nothing(
     pack = make_mrpack(inputs / "p.mrpack", [entry])
     with pytest.raises(PackError, match="Could not download a.jar"):
         run_mrpack(pack, loader_home, tmp_path)
-    assert all_files(loader_home) == [f"versions/{VID}/{VID}.json"]
+    assert all_files(loader_home) == sorted(
+        [f"versions/{MC}/{MC}.json", f"versions/{VID}/{VID}.json"]
+    )
     assert not (loader_home / "launcher_profiles.json").exists()
 
 
@@ -597,7 +633,9 @@ def test_import_mrpack_file_path_traversal(http_server, inputs, loader_home, tmp
         run_mrpack(pack, loader_home, tmp_path)
     assert http_server.requests == []
     assert outside_files(tmp_path, loader_home) == []
-    assert all_files(loader_home) == [f"versions/{VID}/{VID}.json"]
+    assert all_files(loader_home) == sorted(
+        [f"versions/{MC}/{MC}.json", f"versions/{VID}/{VID}.json"]
+    )
 
 
 @pytest.mark.parametrize(
@@ -813,14 +851,132 @@ def test_upsert_profile_updates_by_name_and_avoids_id_clash(home):
     assert profs["My_Pack"]["lastVersionId"] == "x"
 
 
+def test_merge_parent_version():
+    merged = packs.merge_parent_version(LOADER_JSON, VANILLA_JSON)
+    assert merged["id"] == VID
+    assert "inheritsFrom" not in merged
+    assert merged["mainClass"] == LOADER_JSON["mainClass"]
+    assert merged["assets"] == "17"
+    # The loader's asm replaces vanilla's; its libraries come first.
+    assert [lib["name"] for lib in merged["libraries"]] == [
+        "org.ow2.asm:asm:9.9",
+        f"net.fabricmc:fabric-loader:{FABRIC}",
+        "com.mojang:authlib:6.0.54",
+    ]
+    assert merged["arguments"]["game"] == VANILLA_JSON["arguments"]["game"]
+    assert merged["arguments"]["jvm"] == (
+        VANILLA_JSON["arguments"]["jvm"] + LOADER_JSON["arguments"]["jvm"]
+    )
+
+
+def test_pin_game_dir_flattens_and_links_the_game_jar(loader_home):
+    (loader_home / "versions" / MC / f"{MC}.jar").write_bytes(b"client")
+    assert packs.pin_game_dir(loader_home, VID)
+    vdir = loader_home / "versions" / VID
+    data = json.loads((vdir / f"{VID}.json").read_text())
+    assert "inheritsFrom" not in data
+    assert data["arguments"]["game"] == ["--gameDir", GAME_DIR, "--version", "${version_name}"]
+    jar = vdir / f"{VID}.jar"
+    assert jar.read_bytes() == b"client"
+    assert jar.stat().st_ino == (loader_home / "versions" / MC / f"{MC}.jar").stat().st_ino
+    # A second run finds nothing to do and leaves the file alone.
+    before = (vdir / f"{VID}.json").stat().st_mtime_ns
+    assert packs.pin_game_dir(loader_home, VID)
+    assert (vdir / f"{VID}.json").stat().st_mtime_ns == before
+
+
+def test_pin_game_dir_handles_tlauncher_and_legacy_formats(home):
+    vdir = home / "versions" / "old-forge"
+    vdir.mkdir(parents=True)
+    data = {
+        "id": "old-forge",
+        "mainClass": "net.minecraft.launchwrapper.Launch",
+        "minecraftArguments": "--username ${auth_player_name} --gameDir ${game_directory}",
+        "arguments": {
+            "game": [
+                {"values": ["--gameDir"], "rules": []},
+                {"values": ["${game_directory}"], "rules": []},
+                {"rules": [{"action": "allow"}], "value": "${game_directory}"},
+            ]
+        },
+    }
+    (vdir / "old-forge.json").write_text(json.dumps(data))
+    assert packs.pin_game_dir(home, "old-forge")
+    out = json.loads((vdir / "old-forge.json").read_text())
+    want = "/home/app/.minecraft/versions/old-forge"
+    assert out["minecraftArguments"].endswith(f"--gameDir {want}")
+    assert out["arguments"]["game"][1]["values"] == [want]
+    assert out["arguments"]["game"][2]["value"] == want
+
+
+def test_pin_game_dir_leaves_what_it_cant_pin(loader_home, tmp_path):
+    # Missing parent: stays as it is until the vanilla json is there.
+    (loader_home / "versions" / MC / f"{MC}.json").unlink()
+    before = (loader_home / "versions" / VID / f"{VID}.json").read_text()
+    assert not packs.pin_game_dir(loader_home, VID)
+    assert (loader_home / "versions" / VID / f"{VID}.json").read_text() == before
+    # Vanilla versions and versions that don't exist are never touched.
+    other = tmp_path / "other"
+    vanilla = other / "versions" / MC
+    vanilla.mkdir(parents=True)
+    (vanilla / f"{MC}.json").write_text(json.dumps(VANILLA_JSON))
+    assert not packs.pin_game_dir(other, MC)
+    assert json.loads((vanilla / f"{MC}.json").read_text()) == VANILLA_JSON
+    assert not packs.pin_game_dir(other, "missing")
+
+
+def test_ensure_parent_json_fetches_vanilla(http_server, loader_home, tmp_path, monkeypatch):
+    (loader_home / "versions" / MC / f"{MC}.json").unlink()
+    body = json.dumps(VANILLA_JSON).encode()
+    url = http_server.add(f"/{MC}.json", body, "application/json")
+    manifest = {"versions": [{"id": MC, "url": url, "sha1": hashlib.sha1(body).hexdigest()}]}
+    monkeypatch.setattr(
+        packs,
+        "VANILLA_MANIFEST",
+        http_server.add("/manifest.json", json.dumps(manifest).encode(), "application/json"),
+    )
+    packs.ensure_parent_json(loader_home, VID, tmp_path)
+    assert json.loads((loader_home / "versions" / MC / f"{MC}.json").read_bytes()) == VANILLA_JSON
+    # Already there: no second download.
+    packs.ensure_parent_json(loader_home, VID, tmp_path)
+    assert http_server.requests.count("/manifest.json") == 1
+
+
+def test_ensure_parent_json_rejects_tampered_json(http_server, loader_home, tmp_path, monkeypatch):
+    (loader_home / "versions" / MC / f"{MC}.json").unlink()
+    url = http_server.add(f"/{MC}.json", b'{"id": "evil"}', "application/json")
+    manifest = {"versions": [{"id": MC, "url": url, "sha1": "0" * 40}]}
+    monkeypatch.setattr(
+        packs,
+        "VANILLA_MANIFEST",
+        http_server.add("/manifest.json", json.dumps(manifest).encode(), "application/json"),
+    )
+    with pytest.raises(PackError):
+        packs.ensure_parent_json(loader_home, VID, tmp_path)
+    assert not (loader_home / "versions" / MC / f"{MC}.json").exists()
+
+
+def test_pin_installed_packs_fixes_older_imports(loader_home):
+    gdir = loader_home / "versions" / VID
+    (gdir / packs.MANIFEST_NAME).write_text(json.dumps({"name": "Old Pack", "files": []}))
+    packs.pin_installed_packs(loader_home)
+    data = json.loads((gdir / f"{VID}.json").read_text())
+    assert data["arguments"]["game"][:2] == ["--gameDir", GAME_DIR]
+
+
 def test_list_modded_versions(loader_home):
-    vanilla = loader_home / "versions" / MC
-    vanilla.mkdir()
-    (vanilla / f"{MC}.json").write_text('{"id": "1.21.1"}')
+    flattened = loader_home / "versions" / "flat-forge"
+    flattened.mkdir()
+    (flattened / "flat-forge.json").write_text(
+        json.dumps(
+            {"id": "flat-forge", "mainClass": "cpw.mods.bootstraplauncher.BootstrapLauncher"}
+        )
+    )
     broken = loader_home / "versions" / "broken"
     broken.mkdir()
     (broken / "broken.json").write_text("{not json")
-    assert packs.list_modded_versions(loader_home) == [VID]
+    # Vanilla and broken jsons are skipped; a version TLauncher already flattened still counts.
+    assert sorted(packs.list_modded_versions(loader_home)) == sorted(["flat-forge", VID])
     assert packs.list_modded_versions(loader_home / "nope") == []
 
 

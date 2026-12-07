@@ -174,10 +174,29 @@ tail -f ./tlauncher-data/logs/tlauncher/tlauncher_*.log
 
 ## Version-Specific Game Folders
 
-A profile can have its own game folder (`gameDir` in `launcher_profiles.json`). TLauncher
-then starts the game with `--gameDir /home/app/.minecraft/versions/<id>`, so that version
-gets its own `mods/`, `config/`, `saves/`, `options.txt` and logs. This is verified from a
-real session log (`versions/MC02/logs/latest.log`).
+A version can have its own game folder: the game then starts with
+`--gameDir /home/app/.minecraft/versions/<id>`, so that version gets its own `mods/`,
+`config/`, `saves/`, `options.txt` and logs.
+
+TLauncher (2.9382 checked) doesn't read `gameDir` from `launcher_profiles.json`. It fills
+`${game_directory}` in the version's arguments with the shared `.minecraft`
+(`minecraft.gamedir`), except for its own modpacks. Imports therefore write the folder
+into the version json as a literal argument, which TLauncher passes through unchanged:
+
+```json
+"game": ["--gameDir", "/home/app/.minecraft/versions/neoforge-21.1.267", "..."]
+```
+
+A loader json that still `inheritsFrom` vanilla doesn't contain `--gameDir` (the vanilla
+json does), so it's flattened first, as TLauncher itself does on first launch: same
+libraries (the loader's copy of an artifact wins), vanilla arguments followed by the
+loader's, and the vanilla game jar hard-linked as `<id>.jar`. Fabric and Quilt imports
+fetch the vanilla json from Mojang (sha1-checked) when it isn't installed. Packs imported
+before this get pinned the next time the container starts.
+
+Don't use TLauncher's modpack marker (`modpack` in `TLauncherAdditional.json`) for this:
+TLauncher then runs its modpack repair code, crashes on a minimal entry
+(`ModpackVersionDTO ... is null`) and renames the folder to `<id>_error_version_<date>`.
 
 Modpacks imported from a `.mrpack` use this layout: `versions/<loader-version>/` holds the
 pack's mods and configs plus a `.mrpack-files.json` manifest (pack name, version, source
@@ -212,7 +231,9 @@ TLauncher's first run.
 
 **Location:** `./home/launcher_profiles.json`
 
-Profiles (name, `lastVersionId`, optional `gameDir`). Written by profile/modpack imports.
+Profiles (name, `lastVersionId`, optional `gameDir`). Written by profile/modpack imports. TLauncher
+2.9382 doesn't read it (it keeps `TlauncherProfiles.json`); the game folder comes from the version
+json (see Version-Specific Game Folders).
 
 **Location:** `./home/TlauncherProfiles.json`
 

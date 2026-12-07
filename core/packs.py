@@ -290,6 +290,161 @@ def _save_profiles(home: Path, data: dict) -> None:
     tmp.replace(f)
 
 
+# ── Per-version game folders ────────────────────────────────────────────────
+#
+# TLauncher ignores gameDir in launcher_profiles.json and fills ${game_directory} with
+# the shared .minecraft for every version that isn't one of its own modpacks (and a
+# half-made modpack entry makes it rename the version to <id>_error_version_<date>).
+# So a version that needs its own folder gets that folder written into its own json
+# as the literal --gameDir value, which TLauncher passes through as is.
+
+GAME_DIR_TOKEN = "${game_directory}"
+VANILLA_MAIN_CLASS = "net.minecraft.client.main.Main"
+VANILLA_MANIFEST = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"
+
+
+def _read_json_object(f: Path) -> dict:
+    try:
+        data = json.loads(Path(f).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _write_json(f: Path, data: dict) -> None:
+    tmp = f.with_name(f.name + ".tmp")
+    tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    tmp.replace(f)
+
+
+def _is_modded(data: dict) -> bool:
+    return bool(data.get("inheritsFrom")) or data.get("mainClass", VANILLA_MAIN_CLASS) not in (
+        VANILLA_MAIN_CLASS,
+        "",
+    )
+
+
+def _library_key(lib: dict) -> str:
+    """group:artifact[:classifier], so a child's library replaces the parent's copy."""
+    parts = str(lib.get("name", "")).split(":")
+    return ":".join(parts[:2] + parts[3:])
+
+
+def merge_parent_version(child: dict, parent: dict) -> dict:
+    """
+    Flatten a version that inheritsFrom another, the way launchers do at launch:
+    the child's fields win, its libraries come first (replacing the parent's copy of
+    the same artifact), and arguments are the parent's followed by the child's.
+    """
+    merged = {k: v for k, v in parent.items() if k not in ("id", "inheritsFrom", "arguments")}
+    merged.update(
+        {k: v for k, v in child.items() if k not in ("inheritsFrom", "libraries", "arguments")}
+    )
+    own = child.get("libraries") or []
+    keys = {_library_key(lib) for lib in own}
+    merged["libraries"] = own + [
+        lib for lib in parent.get("libraries") or [] if _library_key(lib) not in keys
+    ]
+    arguments = {}
+    for kind in ("game", "jvm"):
+        values = (parent.get("arguments") or {}).get(kind, []) + (child.get("arguments") or {}).get(
+            kind, []
+        )
+        if values:
+            arguments[kind] = values
+    if arguments:
+        merged["arguments"] = arguments
+    return merged
+
+
+def _replace_game_dir(data: dict, game_dir: str) -> bool:
+    """Swap ${game_directory} for game_dir in the game arguments. True if anything changed."""
+    changed = False
+
+    def swap(values: list) -> list:
+        nonlocal changed
+        out = []
+        for v in values:
+            if v == GAME_DIR_TOKEN:
+                v, changed = game_dir, True
+            out.append(v)
+        return out
+
+    game = (data.get("arguments") or {}).get("game") or []
+    for i, arg in enumerate(game):
+        if isinstance(arg, str):
+            game[i] = swap([arg])[0]
+        elif isinstance(arg, dict):
+            # Mojang's format uses "value" (string or list), TLauncher's rewrite "values".
+            for key in ("value", "values"):
+                if isinstance(arg.get(key), list):
+                    arg[key] = swap(arg[key])
+                elif isinstance(arg.get(key), str):
+                    arg[key] = swap([arg[key]])[0]
+    legacy = data.get("minecraftArguments")
+    if isinstance(legacy, str) and GAME_DIR_TOKEN in legacy:
+        data["minecraftArguments"] = legacy.replace(GAME_DIR_TOKEN, game_dir)
+        changed = True
+    return changed
+
+
+def pin_game_dir(home: Path, version_id: str) -> bool:
+    """
+    Make TLauncher start a modded version with --gameDir versions/<id>.
+
+    A version that still inheritsFrom vanilla is flattened first (the vanilla json
+    holds the --gameDir argument); its game jar is hard-linked from the parent's, as
+    TLauncher would otherwise copy it. Returns False if that isn't possible yet: the
+    version or its parent json isn't installed, or it's a vanilla version, which
+    TLauncher may replace with its remote copy.
+    """
+    versions = Path(home) / "versions"
+    vdir = versions / version_id
+    vjson = vdir / f"{version_id}.json"
+    data = _read_json_object(vjson)
+    if not data or not _is_modded(data):
+        return False
+    parent_id = _safe_name(str(data.get("inheritsFrom") or ""))
+    if data.get("inheritsFrom"):
+        parent = _read_json_object(versions / parent_id / f"{parent_id}.json")
+        if not parent or parent.get("inheritsFrom"):
+            return False
+        data = merge_parent_version(data, parent)
+        parent_jar = versions / parent_id / f"{parent_id}.jar"
+        jar = vdir / f"{version_id}.jar"
+        if parent_jar.is_file() and not jar.exists():
+            try:
+                os.link(parent_jar, jar)
+            except OSError:
+                shutil.copyfile(parent_jar, jar)
+    changed = _replace_game_dir(data, container_path(home, vdir))
+    if parent_id or changed:
+        _write_json(vjson, data)
+    return True
+
+
+def ensure_parent_json(home: Path, version_id: str, workdir: Path, log: Log = _nolog) -> None:
+    """Fetch the vanilla json a loader version inherits from, if it isn't installed yet."""
+    versions = Path(home) / "versions"
+    mc = _safe_name(
+        str(_read_json_object(versions / version_id / f"{version_id}.json").get("inheritsFrom", ""))
+    )
+    target = versions / mc / f"{mc}.json"
+    if not mc or target.is_file():
+        return
+    manifest = download(VANILLA_MANIFEST, Path(workdir) / "version_manifest_v2.json", log=log)
+    entry = next(
+        (v for v in _read_json_object(manifest).get("versions", []) if v.get("id") == mc), None
+    )
+    if not entry or not entry.get("url"):
+        raise PackError(f"Minecraft {mc} isn't in Mojang's version list")
+    tmp = download(
+        entry["url"], Path(workdir) / f"{mc}.json", log=log, hashes={"sha1": entry["sha1"]}
+    )
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(tmp, target)
+
+
 def upsert_profile(home: Path, name: str, version_id: str, game_dir: Path | None) -> str:
     """Add or update a TLauncher profile by name. Returns the profile id."""
     data = _load_profiles(home)
@@ -309,26 +464,23 @@ def upsert_profile(home: Path, name: str, version_id: str, game_dir: Path | None
     profile["lastUsed"] = now
     if game_dir is not None:
         profile["gameDir"] = container_path(home, game_dir)
+        # TLauncher doesn't read gameDir from here; the version json has to carry it.
+        if Path(game_dir).resolve() == (Path(home) / "versions" / version_id).resolve():
+            pin_game_dir(home, version_id)
     _save_profiles(home, data)
     return str(profile_id)
 
 
 def list_modded_versions(home: Path = HOME_DIR) -> list[str]:
-    """Installed loader versions (version json with inheritsFrom), newest first."""
+    """Installed loader versions, newest first. Flattened ones (no inheritsFrom) count too."""
     out: list[str] = []
     versions = Path(home) / "versions"
     if not versions.is_dir():
         return out
     for d in versions.iterdir():
-        j = d / f"{d.name}.json"
-        if not j.is_file():
-            continue
-        try:
-            with open(j) as fh:
-                if json.load(fh).get("inheritsFrom"):
-                    out.append(d.name)
-        except (OSError, ValueError):
-            continue
+        data = _read_json_object(d / f"{d.name}.json")
+        if data and _is_modded(data):
+            out.append(d.name)
     return sorted(out, key=lambda n: Path(versions / n).stat().st_mtime, reverse=True)
 
 
@@ -514,6 +666,12 @@ def list_installed_packs(home: Path = HOME_DIR) -> list[InstalledPack]:
     return packs
 
 
+def pin_installed_packs(home: Path = HOME_DIR) -> None:
+    """Give packs imported before pin_game_dir() existed their own game folder."""
+    for pack in list_installed_packs(home):
+        pin_game_dir(home, pack.version_id)
+
+
 def find_pack(home: Path, name: str) -> InstalledPack | None:
     return next((p for p in list_installed_packs(home) if p.name == name), None)
 
@@ -669,6 +827,8 @@ def import_mrpack(
         shutil.copyfile(servers, shared_servers)
 
     result.files = len(installed)
+    # Fabric/Quilt only ship the loader json; flattening it needs the vanilla one.
+    ensure_parent_json(home, vid, workdir, log)
     upsert_profile(home, name, vid, game_dir)
     result.notes.append(f"Profile '{name}' uses version {vid}")
     return result
