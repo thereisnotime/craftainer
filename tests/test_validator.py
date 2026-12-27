@@ -81,3 +81,23 @@ def test_xhost_skipped_when_disabled():
     conf = {"runtime": "podman", "display": "x11", "auto_xhost": False}
     assert validator._check_xhost(conf) == []
     assert validator.run_xhost_if_needed(conf) is True
+
+
+@pytest.mark.parametrize(
+    ("runtime", "uid", "v2", "warns"),
+    [
+        ("podman", 1000, False, True),
+        ("podman", 1000, True, False),
+        ("podman", 0, False, False),
+        ("docker", 1000, False, False),
+    ],
+)
+def test_unenforced_limits_warning(monkeypatch, tmp_path, runtime, uid, v2, warns):
+    marker = tmp_path / "cgroup.controllers"
+    if v2:
+        marker.touch()
+    monkeypatch.setattr(validator, "CGROUP_V2_MARKER", marker)
+    monkeypatch.setattr(validator.os, "geteuid", lambda: uid)
+    issues = validator._check_resource_limits({"runtime": runtime})
+    assert [i.code for i in issues] == ([validator.LIMITS_NOT_ENFORCED] if warns else [])
+    assert not any(i.is_blocking() for i in issues)

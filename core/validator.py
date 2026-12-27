@@ -20,6 +20,9 @@ from .detector import (
 COMPOSE_V2_MISSING = "compose_v2_missing"
 PODMAN_SOCKET_DOWN = "podman_socket_down"
 GAME_RAM_TOO_HIGH = "game_ram_too_high"
+LIMITS_NOT_ENFORCED = "limits_not_enforced"
+
+CGROUP_V2_MARKER = Path("/sys/fs/cgroup/cgroup.controllers")
 
 
 class ValidationIssue:
@@ -61,6 +64,7 @@ def validate_system(config: dict[str, str]) -> tuple[bool, list[ValidationIssue]
     issues.extend(_check_runtime(config))
     issues.extend(_check_compose_provider(config))
     issues.extend(_check_game_ram(config))
+    issues.extend(_check_resource_limits(config))
     issues.extend(_check_gpu(config))
     issues.extend(_check_display(config))
     issues.extend(_check_audio(config))
@@ -122,6 +126,22 @@ def _check_game_ram(config: dict[str, str]) -> list[ValidationIssue]:
             fix_hint=f"Lower it to {max_game_ram(cap)} MB or less "
             f"(./minecraft.py game-ram {max_game_ram(cap)}), or raise the Memory setting",
             code=GAME_RAM_TOO_HIGH,
+        )
+    ]
+
+
+def _check_resource_limits(config: dict[str, str]) -> list[ValidationIssue]:
+    """Rootless podman silently drops memory/pids limits on cgroup v1 (e.g. WSL by default)."""
+    if config["runtime"] != "podman" or os.geteuid() == 0 or CGROUP_V2_MARKER.exists():
+        return []
+    return [
+        ValidationIssue(
+            "The container's memory and process limits are not enforced: rootless podman "
+            "needs cgroup v2 for them",
+            level="warning",
+            fix_hint="Craftainer still works; keep Minecraft's own RAM (./minecraft.py game-ram) "
+            "well below what the machine has",
+            code=LIMITS_NOT_ENFORCED,
         )
     ]
 
