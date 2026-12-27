@@ -232,7 +232,7 @@ class ResourceMonitorMixin(GUIBase):
                                 self.gpu_label.config(text="--")
                         else:
                             self.gpu_label.config(text="N/A")
-                    except (FileNotFoundError, subprocess.TimeoutExpired):
+                    except (OSError, subprocess.TimeoutExpired):
                         self.gpu_label.config(text="--")
 
                 else:

@@ -207,3 +207,18 @@ def test_podman_socket_ready_true_for_listening_socket(monkeypatch, tmp_path):
         assert detector.podman_socket_ready()
     finally:
         srv.close()
+
+
+@pytest.mark.parametrize("exc", [FileNotFoundError(), PermissionError()])
+def test_detection_survives_unrunnable_tools(monkeypatch, tmp_path, exc):
+    # PermissionError: WSL puts Windows folders on PATH, and they aren't readable yet right
+    # after it boots, so a missing tool fails with EACCES instead of ENOENT.
+    def boom(*args, **kwargs):
+        raise exc
+
+    monkeypatch.setattr(detector.subprocess, "run", boom)
+    monkeypatch.setattr(detector.os, "getuid", lambda: 987654)
+    assert detector._lspci_gpu_vendor() == ""
+    assert detector.detect_audio() == "none"
+    assert detector._get_gpu_details("amd") == "AMD GPU"
+    assert detector._get_audio_details() == "No audio detected"

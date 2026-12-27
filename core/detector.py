@@ -75,7 +75,7 @@ def _lspci_gpu_vendor() -> str:
     """Return 'nvidia', 'amd', or 'intel' from the VGA/3D controller in lspci."""
     try:
         result = subprocess.run(["lspci"], capture_output=True, text=True, timeout=2)
-    except (subprocess.TimeoutExpired, FileNotFoundError):
+    except (subprocess.TimeoutExpired, OSError):
         return ""
 
     for line in result.stdout.splitlines():
@@ -147,7 +147,7 @@ def detect_audio() -> str:
         result = subprocess.run(["pactl", "info"], capture_output=True, text=True, timeout=2)
         if result.returncode == 0 and "Server Name:" in result.stdout:
             return "pulseaudio"
-    except (subprocess.TimeoutExpired, FileNotFoundError):
+    except (subprocess.TimeoutExpired, OSError):
         pass
 
     # Default to none (container will run without audio)
@@ -490,7 +490,7 @@ def _get_gpu_details(gpu_type: str) -> str:
                     parts = line.split(": ", 1)
                     if len(parts) > 1:
                         return parts[1].strip()
-    except (subprocess.TimeoutExpired, FileNotFoundError):
+    except (subprocess.TimeoutExpired, OSError):
         pass
     return f"{gpu_type.upper()} GPU"
 
@@ -512,6 +512,6 @@ def _get_audio_details() -> str:
             for line in result.stdout.split("\n"):
                 if "Server Name:" in line:
                     return line.split(":", 1)[1].strip()
-    except (subprocess.TimeoutExpired, FileNotFoundError):
+    except (subprocess.TimeoutExpired, OSError):
         pass
     return "No audio detected"
