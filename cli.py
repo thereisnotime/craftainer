@@ -86,6 +86,8 @@ def run_start(args):
         saved["java"] = args.java
     if getattr(args, "memory", None):
         saved["memory"] = args.memory
+    if getattr(args, "rendering", None):
+        saved["rendering"] = args.rendering
 
     # Step 4: Merge configurations
     config = merge_config(detected, saved)
@@ -755,9 +757,9 @@ def _show_configuration(console, config: dict, detected: dict, saved: dict):
     if not RICH_AVAILABLE:
         print("\nConfiguration:")
         for key, value in config.items():
-            if key == "auto_xhost":
+            if key == "auto_xhost" or (key == "rendering" and config["display"] != "wslg"):
                 continue
-            fallback = " (default)" if key in ("java", "memory") else " (detected)"
+            fallback = " (default)" if key in ("java", "memory", "rendering") else " (detected)"
             source = " (saved)" if saved.get(key) else fallback
             print(f"  {key.capitalize()}: {value}{source}")
         return
@@ -767,9 +769,12 @@ def _show_configuration(console, config: dict, detected: dict, saved: dict):
     table.add_column("Value", style="green")
     table.add_column("Source", style="dim")
 
-    for key in ["runtime", "gpu", "display", "audio", "java", "memory"]:
+    keys = ["runtime", "gpu", "display", "audio", "java", "memory"]
+    if config["display"] == "wslg":
+        keys.append("rendering")
+    for key in keys:
         value = config[key]
-        fallback = "default" if key in ("java", "memory") else "detected"
+        fallback = "default" if key in ("java", "memory", "rendering") else "detected"
         source = "saved" if saved.get(key) and saved[key] == value else fallback
         table.add_row(key.capitalize(), value, source)
 

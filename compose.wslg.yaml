@@ -26,6 +26,9 @@ services:
       PULSE_SERVER: /mnt/wslg/PulseServer
       # Let the container's Mesa find the WSL GPU (d3d12) driver libraries.
       LD_LIBRARY_PATH: /usr/lib/wsl/lib
+      # Set by the launcher's Rendering option: d3d12 = GPU, llvmpipe = CPU.
+      # Empty = Mesa's own choice (entrypoint.sh unsets it).
+      GALLIUM_DRIVER: ${GALLIUM_DRIVER:-}
       # Default JavaFX (TLauncher's news/browser panel) to software rendering.
       # WSLg drives the GUI through XWayland, where a hardware JavaFX GL surface
       # grabs/stalls the X server and freezes the UI for ~1-2s on popups (e.g.

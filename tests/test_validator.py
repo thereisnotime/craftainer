@@ -101,3 +101,21 @@ def test_unenforced_limits_warning(monkeypatch, tmp_path, runtime, uid, v2, warn
     issues = validator._check_resource_limits({"runtime": runtime})
     assert [i.code for i in issues] == ([validator.LIMITS_NOT_ENFORCED] if warns else [])
     assert not any(i.is_blocking() for i in issues)
+
+
+@pytest.mark.parametrize(
+    ("display", "rendering", "driver", "warns"),
+    [
+        ("wslg", "gpu", False, True),
+        ("wslg", "gpu", True, False),
+        ("wslg", "auto", False, False),
+        ("x11", "gpu", False, False),
+    ],
+)
+def test_wsl_gpu_needs_driver_support(monkeypatch, tmp_path, display, rendering, driver, warns):
+    folder = tmp_path / "iigd_dch.inf_amd64_1"
+    folder.mkdir()
+    (folder / ("libigd12umd64.so" if driver else "igd12umd64.dll")).touch()
+    monkeypatch.setattr(validator, "WSL_DRIVERS_DIR", tmp_path)
+    issues = validator._check_wsl_rendering({"display": display, "rendering": rendering})
+    assert [i.code for i in issues] == ([validator.WSL_GPU_UNSUPPORTED] if warns else [])

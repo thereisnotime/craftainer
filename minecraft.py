@@ -180,6 +180,12 @@ Examples:
         help="Container memory cap (default: 8g). The game's own RAM (-Xmx) is "
         "set in TLauncher's settings and must stay below this.",
     )
+    parser.add_argument(
+        "--rendering",
+        choices=["auto", "gpu", "cpu"],
+        help="Windows/WSL only: what draws the game (default: auto). Try both; "
+        "the CPU can be faster on PCs with weak integrated graphics.",
+    )
 
     # Behavior flags
     parser.add_argument(

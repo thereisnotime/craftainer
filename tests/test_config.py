@@ -25,6 +25,7 @@ def test_save_load_round_trip(cfg_file):
         "audio": "none",
         "java": "25",
         "memory": "12g",
+        "rendering": "gpu",
         "auto_xhost": False,
         "tray": True,
     }
@@ -45,6 +46,7 @@ def test_save_drops_unknown_keys_and_fills_defaults(cfg_file):
         "audio": "",
         "java": "",
         "memory": "",
+        "rendering": "",
         "auto_xhost": True,
         "tray": False,
     }
@@ -164,6 +166,15 @@ def test_default_config_text_parses_and_covers_every_key(tmp_path, monkeypatch):
     merged = cfgmod.merge_config({"runtime": "podman"}, cfgmod.load_config())
     assert merged["java"] == cfgmod.DEFAULT_JAVA
     assert merged["memory"] == cfgmod.DEFAULT_MEMORY
+    assert merged["rendering"] == cfgmod.DEFAULT_RENDERING
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [("gpu", "gpu"), (" CPU ", "cpu"), ("auto", "auto"), ("", "auto"), (None, "auto"), (1, "auto")],
+)
+def test_normalize_rendering(value, expected):
+    assert config.normalize_rendering(value) == expected
 
 
 @pytest.mark.parametrize(

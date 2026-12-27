@@ -7,8 +7,11 @@ import os
 import re
 from pathlib import Path
 
-from .config import normalize_java, normalize_memory
+from .config import normalize_java, normalize_memory, normalize_rendering
 from .detector import choose_compose_provider
+
+# Mesa driver (GALLIUM_DRIVER) for each forced rendering mode on WSLg.
+_WSLG_DRIVERS = {"gpu": "d3d12", "cpu": "llvmpipe"}
 
 # One-key containers.conf override that silences podman's compose banner.
 _QUIET_CONF = Path(__file__).with_name("containers-quiet.conf")
@@ -53,6 +56,12 @@ def build_compose_env(config: dict[str, str]) -> dict[str, str]:
     env["TLAUNCHER_JAVA"] = normalize_java(config.get("java"))
     # Container memory cap (mem_limit in compose.base.yaml).
     env["TLAUNCHER_MEM_LIMIT"] = normalize_memory(config.get("memory"))
+
+    # What draws the game on WSLg; "auto" keeps Mesa's choice (or an exported value).
+    if config.get("display") == "wslg":
+        driver = _WSLG_DRIVERS.get(normalize_rendering(config.get("rendering")))
+        if driver:
+            env["GALLIUM_DRIVER"] = driver
 
     # Pick the compose provider explicitly (podman-compose first; docker-compose
     # only if podman's API socket is up). Python podman-compose block-buffers

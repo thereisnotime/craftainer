@@ -96,6 +96,13 @@ case "${JAVAFX_PRISM:-default}" in
     *) echo "JavaFX pipeline: ${JAVAFX_PRISM}"; JAVA_OPTS+=("-Dprism.order=${JAVAFX_PRISM}") ;;
 esac
 
+# Mesa takes an empty GALLIUM_DRIVER as a driver name, so drop it when unset.
+if [ -z "${GALLIUM_DRIVER:-}" ]; then
+    unset GALLIUM_DRIVER
+else
+    echo "Mesa driver: ${GALLIUM_DRIVER}"
+fi
+
 # Make JavaFX's GTK use XWayland (X11) rather than trying native Wayland.
 export GDK_BACKEND=x11
 

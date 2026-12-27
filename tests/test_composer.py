@@ -244,3 +244,21 @@ def test_xauthority_only_resolved_for_x11(clean_env, display):
 )
 def test_strip_ansi(raw, clean):
     assert composer.strip_ansi(raw) == clean
+
+
+@pytest.mark.parametrize(
+    ("display", "rendering", "exported", "driver"),
+    [
+        ("wslg", "gpu", None, "d3d12"),
+        ("wslg", "cpu", "d3d12", "llvmpipe"),
+        ("wslg", "auto", None, None),
+        ("wslg", "auto", "zink", "zink"),
+        ("wayland", "gpu", None, None),  # Linux: the option does nothing
+    ],
+)
+def test_env_rendering(monkeypatch, display, rendering, exported, driver):
+    monkeypatch.delenv("GALLIUM_DRIVER", raising=False)
+    if exported:
+        monkeypatch.setenv("GALLIUM_DRIVER", exported)
+    env = composer.build_compose_env(cfg(runtime="docker", display=display, rendering=rendering))
+    assert env.get("GALLIUM_DRIVER") == driver

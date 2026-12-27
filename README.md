@@ -269,6 +269,13 @@ that. On an 8 GB PC pick the `4g` cap and about 2560 MB of game RAM. To give WSL
 memory=6GB
 ```
 
+**Rendering (CPU or GPU):** the Configuration box has a **Rendering** option on WSL (or
+`./minecraft.py --rendering gpu`). `auto` leaves the choice to Mesa, `gpu` draws through Direct3D 12
+and `cpu` draws in software. Try both and keep the faster one: WSLg copies every GPU frame back to
+show it, so integrated graphics may gain nothing (an Intel HD 620 topped out near 22 FPS at 925x530
+even in `glxgears`). `gpu` needs a Windows graphics driver with WSL support; `doctor` warns if yours
+has none. F3 in the game shows which one is used: `D3D12 (...)` or `llvmpipe`.
+
 The container's memory and process limits are not enforced on WSL's default cgroup v1 setup, and
 `doctor` warns about it. The game's own RAM setting is what counts there.
 

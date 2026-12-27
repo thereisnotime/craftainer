@@ -3,7 +3,15 @@
 import tkinter as tk
 from tkinter import scrolledtext, ttk
 
-from core.config import DEFAULT_JAVA, DEFAULT_MEMORY, JAVA_VERSIONS, MEMORY_LIMITS
+from core.config import (
+    DEFAULT_JAVA,
+    DEFAULT_MEMORY,
+    DEFAULT_RENDERING,
+    JAVA_VERSIONS,
+    MEMORY_LIMITS,
+    RENDERING_MODES,
+)
+from core.detector import is_wsl
 from ui.base import GUIBase
 from ui.common import APP_BUILD, APP_DIR
 
@@ -195,6 +203,27 @@ class LayoutMixin(GUIBase):
             foreground="gray",
             font=("Segoe UI", 8),
         ).grid(row=2, column=5, sticky=tk.W, pady=(10, 0))
+
+        # Rendering (what draws the game on WSLg); means nothing on Linux, so hidden there
+        self.rendering_var = tk.StringVar(value=DEFAULT_RENDERING)
+        self.rendering_combo = ttk.Combobox(
+            detect_frame,
+            textvariable=self.rendering_var,
+            values=list(RENDERING_MODES),
+            state="readonly",
+            width=14,
+        )
+        if is_wsl():
+            ttk.Label(detect_frame, text="Rendering:", font=("Segoe UI", 10)).grid(
+                row=3, column=0, sticky=tk.W, padx=(0, 8), pady=(10, 0)
+            )
+            self.rendering_combo.grid(row=3, column=1, sticky=tk.W, pady=(10, 0), padx=(0, 20))
+            ttk.Label(
+                detect_frame,
+                text="(try gpu and cpu, keep the faster one)",
+                foreground="gray",
+                font=("Segoe UI", 8),
+            ).grid(row=3, column=2, columnspan=4, sticky=tk.W, pady=(10, 0))
 
         # Tray icon setting lives in the Settings dialog; the variable stays here
         self.tray_var = tk.BooleanVar(value=False)

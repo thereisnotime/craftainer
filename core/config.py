@@ -41,6 +41,19 @@ def normalize_memory(value) -> str:
     return value if value in MEMORY_LIMITS else DEFAULT_MEMORY
 
 
+# What draws the game on WSLg: "auto" lets Mesa decide, "gpu" forces its Direct3D 12
+# driver, "cpu" forces software rendering. Which is faster depends on the PC, as WSLg
+# copies every GPU frame back to show it. Ignored on Linux.
+RENDERING_MODES = ("auto", "gpu", "cpu")
+DEFAULT_RENDERING = "auto"
+
+
+def normalize_rendering(value) -> str:
+    """Return a supported rendering mode, falling back to the default."""
+    value = str(value or "").strip().lower()
+    return value if value in RENDERING_MODES else DEFAULT_RENDERING
+
+
 def normalize_tray(value) -> bool:
     """Tray icon setting as a bool; accepts YAML bools and on/off/yes/no/1/0 strings."""
     if isinstance(value, bool):
@@ -69,6 +82,7 @@ def load_config() -> dict[str, Any]:
                 "audio": config.get("audio", ""),
                 "java": config.get("java", ""),
                 "memory": config.get("memory", ""),
+                "rendering": config.get("rendering", ""),
                 "auto_xhost": config.get("auto_xhost", True),
                 "tray": normalize_tray(config.get("tray", False)),
             }
@@ -99,6 +113,7 @@ def save_config(config: dict[str, Any]) -> bool:
             "audio": config.get("audio", ""),
             "java": config.get("java", ""),
             "memory": config.get("memory", ""),
+            "rendering": config.get("rendering", ""),
             "auto_xhost": config.get("auto_xhost", True),
             "tray": normalize_tray(config.get("tray", False)),
         }
@@ -137,6 +152,7 @@ def merge_config(detected: dict[str, str], saved: dict[str, Any]) -> dict[str, A
     # Java isn't detected; it comes from the saved config or the default.
     merged["java"] = normalize_java(saved.get("java"))
     merged["memory"] = normalize_memory(saved.get("memory"))
+    merged["rendering"] = normalize_rendering(saved.get("rendering"))
 
     # Add auto_xhost setting
     merged["auto_xhost"] = saved.get("auto_xhost", True)
@@ -195,6 +211,7 @@ def create_default_config() -> dict[str, Any]:
         "audio": "",
         "java": "",  # Empty means the default (DEFAULT_JAVA)
         "memory": "",  # Empty means the default (DEFAULT_MEMORY)
+        "rendering": "",  # Empty means the default (DEFAULT_RENDERING)
         "auto_xhost": True,
         "tray": False,  # Tray icon; closing the window then hides it to the tray
     }
@@ -212,6 +229,8 @@ def default_config_text() -> str:
         "audio: ''     # pulseaudio | none\n"
         f"java: ''      # {' | '.join(JAVA_VERSIONS)} (default {DEFAULT_JAVA})\n"
         f"memory: ''    # container cap: {' | '.join(MEMORY_LIMITS)} (default {DEFAULT_MEMORY})\n"
+        f"rendering: '' # Windows/WSL only: {' | '.join(RENDERING_MODES)} "
+        f"(default {DEFAULT_RENDERING})\n"
         "auto_xhost: true\n"
         "tray: false   # tray icon; closing the window hides it there (needs pystray)\n"
     )

@@ -14,6 +14,7 @@ from core.config import (
     merge_config,
     normalize_java,
     normalize_memory,
+    normalize_rendering,
     save_config,
 )
 from core.detector import detect_system
@@ -72,6 +73,7 @@ class SettingsMixin(GUIBase):
         )
         self.java_var.set(normalize_java(self.config.get("java")))
         self.memory_var.set(normalize_memory(self.config.get("memory")))
+        self.rendering_var.set(normalize_rendering(self.config.get("rendering")))
 
         # Show detected values only if different from 'auto'
         self.runtime_status_label.config(
@@ -102,6 +104,7 @@ class SettingsMixin(GUIBase):
             "audio": self.detected["audio"] if audio == "auto" else audio,
             "java": normalize_java(self.java_var.get()),
             "memory": normalize_memory(self.memory_var.get()),
+            "rendering": normalize_rendering(self.rendering_var.get()),
             "auto_xhost": True,
         }
 
@@ -117,6 +120,7 @@ class SettingsMixin(GUIBase):
             "audio": "" if self.audio_var.get() == "auto" else config["audio"],
             "java": config["java"],
             "memory": config["memory"],
+            "rendering": config["rendering"],
             "auto_xhost": True,
         }
 

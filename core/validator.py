@@ -8,6 +8,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
+from .config import normalize_rendering
 from .detector import (
     detect_compose_provider,
     has_legacy_podman_compose,
@@ -22,6 +23,10 @@ PODMAN_SOCKET_DOWN = "podman_socket_down"
 GAME_RAM_TOO_HIGH = "game_ram_too_high"
 LIMITS_NOT_ENFORCED = "limits_not_enforced"
 
+WSL_GPU_UNSUPPORTED = "wsl_gpu_unsupported"
+
+# Windows graphics drivers with WSL support put their Linux libraries here.
+WSL_DRIVERS_DIR = Path("/usr/lib/wsl/drivers")
 CGROUP_V2_MARKER = Path("/sys/fs/cgroup/cgroup.controllers")
 
 
@@ -66,6 +71,7 @@ def validate_system(config: dict[str, str]) -> tuple[bool, list[ValidationIssue]
     issues.extend(_check_game_ram(config))
     issues.extend(_check_resource_limits(config))
     issues.extend(_check_gpu(config))
+    issues.extend(_check_wsl_rendering(config))
     issues.extend(_check_display(config))
     issues.extend(_check_audio(config))
     issues.extend(_check_compose_files(config))
@@ -142,6 +148,23 @@ def _check_resource_limits(config: dict[str, str]) -> list[ValidationIssue]:
             fix_hint="Craftainer still works; keep Minecraft's own RAM (./minecraft.py game-ram) "
             "well below what the machine has",
             code=LIMITS_NOT_ENFORCED,
+        )
+    ]
+
+
+def _check_wsl_rendering(config: dict[str, str]) -> list[ValidationIssue]:
+    """Warn if GPU rendering is picked on WSLg but the Windows driver can't do it."""
+    if config["display"] != "wslg" or normalize_rendering(config.get("rendering")) != "gpu":
+        return []
+    if any(WSL_DRIVERS_DIR.glob("*/*.so*")):
+        return []
+    return [
+        ValidationIssue(
+            "GPU rendering is selected, but the Windows graphics driver has no WSL support",
+            level="warning",
+            fix_hint="Update the graphics driver in Windows and run 'wsl --shutdown', "
+            "or set Rendering to auto or cpu",
+            code=WSL_GPU_UNSUPPORTED,
         )
     ]
 

@@ -50,6 +50,8 @@ class GUIBase:
     java_combo: ttk.Combobox
     memory_var: tk.StringVar
     memory_combo: ttk.Combobox
+    rendering_var: tk.StringVar
+    rendering_combo: ttk.Combobox
     tray_var: tk.BooleanVar
 
     # LayoutMixin: controls, status bar, console
