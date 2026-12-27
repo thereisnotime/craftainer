@@ -52,6 +52,7 @@ The launcher uses a modular architecture with three layers:
 │   ├── layout.py                # LayoutMixin: main window widgets (_create_widgets)
 │   ├── console.py               # ConsoleMixin: log(), clear/copy logs, status label
 │   ├── settings.py              # SettingsMixin: detection, dropdowns, save/edit config, Settings dialog
+│   ├── hosts.py                 # HostsMixin: host filter dialog
 │   ├── state.py                 # ContainerStateMixin: runtime/container polling, button sync
 │   ├── container_control.py     # ContainerControlMixin: start/stop/restart/rebuild, compose-provider offer
 │   ├── doctor.py                # DoctorMixin: Doctor and Report Bug
@@ -67,6 +68,7 @@ The launcher uses a modular architecture with three layers:
 │   ├── detector.py              # System auto-detection
 │   ├── config.py                # Configuration management
 │   ├── composer.py              # Compose command builder
+│   ├── hosts.py                 # Host filter: presets, hostname checks, dnsmasq config
 │   ├── validator.py             # Pre-flight validation
 │   ├── container.py             # Container lifecycle
 │   ├── packs.py                 # Profile/modpack import, export, updates (untrusted input!)

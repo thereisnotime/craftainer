@@ -7,8 +7,9 @@ import os
 import re
 from pathlib import Path
 
-from .config import normalize_java, normalize_memory, normalize_rendering
+from .config import HOST_FILTER_DIR, normalize_java, normalize_memory, normalize_rendering
 from .detector import choose_compose_provider
+from .hosts import normalize_host_filter
 
 # Mesa driver (GALLIUM_DRIVER) for each forced rendering mode on WSLg.
 _WSLG_DRIVERS = {"gpu": "d3d12", "cpu": "llvmpipe"}
@@ -56,6 +57,9 @@ def build_compose_env(config: dict[str, str]) -> dict[str, str]:
     env["TLAUNCHER_JAVA"] = normalize_java(config.get("java"))
     # Container memory cap (mem_limit in compose.base.yaml).
     env["TLAUNCHER_MEM_LIMIT"] = normalize_memory(config.get("memory"))
+
+    # Files mounted by compose.hostfilter.yaml.
+    env["TLAUNCHER_HOST_FILTER_DIR"] = str(HOST_FILTER_DIR)
 
     # What draws the game on WSLg; "auto" keeps Mesa's choice (or an exported value).
     if config.get("display") == "wslg":
@@ -150,6 +154,10 @@ def get_compose_files(config: dict[str, str]) -> list[str]:
     Returns:
         list: List of compose file names
     """
+    extra = []
+    if normalize_host_filter(config.get("host_filter")) != "off":
+        extra.append("compose.hostfilter.yaml")
+
     # WSLg (Windows/WSL2) is a single integrated environment that bundles the
     # display server, audio, and GPU at WSL-specific paths, so it uses one
     # self-contained overlay instead of the separate gpu/display/audio files.
@@ -158,6 +166,7 @@ def get_compose_files(config: dict[str, str]) -> list[str]:
             "compose.base.yaml",
             f"compose.{config['runtime']}.yaml",
             "compose.wslg.yaml",
+            *extra,
         ]
 
     return [
@@ -166,6 +175,7 @@ def get_compose_files(config: dict[str, str]) -> list[str]:
         f"compose.{config['gpu']}.yaml",
         f"compose.{config['display']}.yaml",
         f"compose.audio-{config['audio']}.yaml",
+        *extra,
     ]
 
 

@@ -186,6 +186,12 @@ Examples:
         help="Windows/WSL only: what draws the game (default: auto). Try both; "
         "the CPU can be faster on PCs with weak integrated graphics.",
     )
+    parser.add_argument(
+        "--host-filter",
+        choices=["off", "block", "allow"],
+        help="Which hosts TLauncher and the game can reach: block the ticked hosts, or allow "
+        "only the ticked ones. Edit the lists in Settings or the config file.",
+    )
 
     # Behavior flags
     parser.add_argument(

@@ -76,7 +76,27 @@ class ThemeMixin(GUIBase):
             foreground=[("active", accent_color)],
             indicatorbackground=[("selected", button_bg), ("active", button_active)],
         )
+        style.configure(
+            "TRadiobutton",
+            background=bg_color,
+            foreground=fg_color,
+            indicatorbackground=button_bg,
+            indicatorforeground=accent_color,
+            focuscolor=bg_color,
+            font=("Segoe UI", 10),
+        )
+        style.map(
+            "TRadiobutton",
+            background=[("active", bg_color)],
+            foreground=[("active", accent_color)],
+            indicatorbackground=[("selected", accent_color), ("active", button_active)],
+        )
         style.configure("TSeparator", background=button_active)
+
+        # Text boxes: dark like the rest, with a visible cursor
+        style.configure(
+            "TEntry", fieldbackground=button_bg, foreground=fg_color, insertcolor=fg_color
+        )
 
         # Combobox styling
         style.configure(

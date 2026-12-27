@@ -11,6 +11,7 @@ from ui.common import APP_BUILD, APP_VERSION
 from ui.console import ConsoleMixin
 from ui.container_control import ContainerControlMixin
 from ui.doctor import DoctorMixin
+from ui.hosts import HostsMixin
 from ui.layout import LayoutMixin
 from ui.monitor import ResourceMonitorMixin
 from ui.profile_import import ProfileImportMixin
@@ -30,6 +31,7 @@ class MinecraftLauncherGUI(
     LayoutMixin,
     ConsoleMixin,
     SettingsMixin,
+    HostsMixin,
     ContainerStateMixin,
     ContainerControlMixin,
     DoctorMixin,

@@ -28,6 +28,9 @@ def test_save_load_round_trip(cfg_file):
         "rendering": "gpu",
         "auto_xhost": False,
         "tray": True,
+        "host_filter": "allow",
+        "blocked_hosts": {"stat.fastrepo.org": False},
+        "allowed_hosts": {"play.example.com": True},
     }
     assert config.save_config(data)
     assert cfg_file.is_file()
@@ -49,6 +52,9 @@ def test_save_drops_unknown_keys_and_fills_defaults(cfg_file):
         "rendering": "",
         "auto_xhost": True,
         "tray": False,
+        "host_filter": "off",
+        "blocked_hosts": {},
+        "allowed_hosts": {},
     }
 
 

@@ -1,6 +1,45 @@
 #!/bin/bash
 set -e
 
+# ── Host filter ───────────────────────────────────────────────────────────────
+# compose.hostfilter.yaml points resolv.conf at 127.0.0.1 and mounts this config.
+# If the filter can't run, stop: a silent start without it would be worse.
+FILTER_CONF=/etc/craftainer-dnsmasq.conf
+
+report_refused() {
+    local -A seen
+    local line host
+    while read -r line; do
+        case "$line" in
+            *" config "*" is NXDOMAIN")
+                host=${line#* config }
+                host=${host% is NXDOMAIN}
+                if [ -z "${seen[$host]:-}" ]; then
+                    seen[$host]=1
+                    echo "Host filter: refused $host"
+                fi
+                ;;
+            *"failed to"*) echo "Host filter: $line" ;;
+        esac
+    done
+}
+
+if [ -f "$FILTER_CONF" ]; then
+    if ! command -v dnsmasq > /dev/null; then
+        echo "Error: this image is too old for the host filter. Click Rebuild Image (or run"
+        echo "'just build'), or turn the host filter off in Settings."
+        exit 1
+    fi
+    dnsmasq --keep-in-foreground --conf-file="$FILTER_CONF" --pid-file= > >(report_refused) 2>&1 &
+    FILTER_PID=$!
+    sleep 0.5
+    if ! kill -0 "$FILTER_PID" 2> /dev/null; then
+        echo "Error: the host filter did not start, so TLauncher was not started either."
+        exit 1
+    fi
+    echo "Host filter: on"
+fi
+
 # A zip/jar starts with "PK". Anything else (an HTML error page, a Cloudflare
 # challenge, a truncated download) must never be kept as TLauncher.jar, or every
 # later start fails until someone deletes it by hand.

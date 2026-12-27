@@ -20,6 +20,7 @@ RUN apt-get update && \
       curl \
       wget \
       unzip \
+      dnsmasq-base \
     && rm -rf /var/lib/apt/lists/*
 
 RUN useradd -m -u 1000 app

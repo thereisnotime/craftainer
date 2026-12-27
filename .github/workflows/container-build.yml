@@ -94,7 +94,7 @@ jobs:
 
     - name: Check compose files
       run: |
-        ls compose.*.yaml | wc -l | grep -q "11" || (echo "❌ Expected 11 compose files" && exit 1)
+        ls compose.*.yaml | wc -l | grep -q "12" || (echo "❌ Expected 12 compose files" && exit 1)
         echo "✓ All compose files present"
 
     - name: Verify Python syntax

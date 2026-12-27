@@ -106,6 +106,9 @@ class SettingsMixin(GUIBase):
             "memory": normalize_memory(self.memory_var.get()),
             "rendering": normalize_rendering(self.rendering_var.get()),
             "auto_xhost": True,
+            "host_filter": self.config["host_filter"],
+            "blocked_hosts": self.config["blocked_hosts"],
+            "allowed_hosts": self.config["allowed_hosts"],
         }
 
     def save_configuration(self):
@@ -113,7 +116,9 @@ class SettingsMixin(GUIBase):
         config = self._gather_config()
 
         # Save with 'auto' converted to empty strings
+        # The rest (tray, host filter) is saved by its own dialog, so keep what's there.
         save_data = {
+            **load_config(),
             "runtime": "" if self.runtime_var.get() == "auto" else config["runtime"],
             "gpu": "" if self.gpu_var.get() == "auto" else config["gpu"],
             "display": "" if self.display_var.get() == "auto" else config["display"],
@@ -212,6 +217,19 @@ class SettingsMixin(GUIBase):
                 wraplength=420,
                 justify=tk.LEFT,
             ).pack(anchor=tk.W, padx=(24, 0), pady=(6, 0))
+
+        # --- Network ---
+        ttk.Separator(frame).pack(fill=tk.X, pady=14)
+        ttk.Label(frame, text="Network", font=("Segoe UI", 11, "bold")).pack(anchor=tk.W)
+        ttk.Label(
+            frame,
+            text="Choose which hosts TLauncher and the game can reach.",
+            foreground="gray",
+            font=("Segoe UI", 9),
+        ).pack(anchor=tk.W, pady=(4, 6))
+        ttk.Button(frame, text="Host filter...", command=lambda: self.open_hosts_dialog(win)).pack(
+            anchor=tk.W
+        )
 
         # --- Config file ---
         ttk.Separator(frame).pack(fill=tk.X, pady=14)

@@ -8,9 +8,20 @@ from typing import Any
 
 import yaml
 
+from .hosts import (
+    ALLOW_PRESETS,
+    BLOCK_PRESETS,
+    DEFAULT_HOST_FILTER,
+    HOST_FILTER_MODES,
+    normalize_host_filter,
+    normalize_hosts,
+)
+
 # Configuration file location
 CONFIG_DIR = Path.home() / ".config" / "minecraft-launcher"
 CONFIG_FILE = CONFIG_DIR / "config.yaml"
+# Generated at every start when the host filter is on (see core/hosts.py)
+HOST_FILTER_DIR = CONFIG_DIR / "host-filter"
 
 # Java inside the container image. It runs the TLauncher app itself; the game
 # uses per-version runtimes TLauncher downloads into home/runtime/, so this
@@ -85,6 +96,9 @@ def load_config() -> dict[str, Any]:
                 "rendering": config.get("rendering", ""),
                 "auto_xhost": config.get("auto_xhost", True),
                 "tray": normalize_tray(config.get("tray", False)),
+                "host_filter": normalize_host_filter(config.get("host_filter")),
+                "blocked_hosts": config.get("blocked_hosts") or {},
+                "allowed_hosts": config.get("allowed_hosts") or {},
             }
     except Exception as e:
         print(f"Warning: Could not load config file: {e}")
@@ -116,6 +130,9 @@ def save_config(config: dict[str, Any]) -> bool:
             "rendering": config.get("rendering", ""),
             "auto_xhost": config.get("auto_xhost", True),
             "tray": normalize_tray(config.get("tray", False)),
+            "host_filter": normalize_host_filter(config.get("host_filter")),
+            "blocked_hosts": config.get("blocked_hosts") or {},
+            "allowed_hosts": config.get("allowed_hosts") or {},
         }
 
         with open(CONFIG_FILE, "w") as f:
@@ -157,6 +174,10 @@ def merge_config(detected: dict[str, str], saved: dict[str, Any]) -> dict[str, A
     # Add auto_xhost setting
     merged["auto_xhost"] = saved.get("auto_xhost", True)
     merged["tray"] = normalize_tray(saved.get("tray", False))
+
+    merged["host_filter"] = normalize_host_filter(saved.get("host_filter"))
+    merged["blocked_hosts"] = normalize_hosts(saved.get("blocked_hosts"), BLOCK_PRESETS)
+    merged["allowed_hosts"] = normalize_hosts(saved.get("allowed_hosts"), ALLOW_PRESETS)
 
     return merged
 
@@ -214,6 +235,9 @@ def create_default_config() -> dict[str, Any]:
         "rendering": "",  # Empty means the default (DEFAULT_RENDERING)
         "auto_xhost": True,
         "tray": False,  # Tray icon; closing the window then hides it to the tray
+        "host_filter": DEFAULT_HOST_FILTER,
+        "blocked_hosts": {},  # host: true/false, on top of BLOCK_PRESETS
+        "allowed_hosts": {},  # host: true/false, on top of ALLOW_PRESETS
     }
 
 
@@ -233,4 +257,9 @@ def default_config_text() -> str:
         f"(default {DEFAULT_RENDERING})\n"
         "auto_xhost: true\n"
         "tray: false   # tray icon; closing the window hides it there (needs pystray)\n"
+        "\n"
+        "# Which hosts TLauncher and the game can reach (subdomains included).\n"
+        f"host_filter: {DEFAULT_HOST_FILTER}  # {' | '.join(HOST_FILTER_MODES)} (only the ticked hosts)\n"
+        "blocked_hosts: {}  # e.g. {example.com: true, stat.fastrepo.org: false}\n"
+        "allowed_hosts: {}  # used by 'allow'; add your Minecraft server here\n"
     )

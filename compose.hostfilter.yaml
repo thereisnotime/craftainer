@@ -1,0 +1,14 @@
+# Host filter: added by the launcher when "Host filter" is set to block or allow.
+#
+# All DNS lookups in the container go to a dnsmasq that entrypoint.sh starts, with the
+# config the launcher writes to TLAUNCHER_HOST_FILTER_DIR (see core/hosts.py).
+
+services:
+  tlauncher:
+    # Lets the unprivileged user inside listen on port 53 (this container only).
+    sysctls:
+      - net.ipv4.ip_unprivileged_port_start=53
+
+    volumes:
+      - ${TLAUNCHER_HOST_FILTER_DIR}/resolv.conf:/etc/resolv.conf:ro,Z
+      - ${TLAUNCHER_HOST_FILTER_DIR}/dnsmasq.conf:/etc/craftainer-dnsmasq.conf:ro,Z

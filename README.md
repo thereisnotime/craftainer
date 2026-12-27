@@ -354,6 +354,7 @@ Your Minecraft data is stored in `./home/` - back this up regularly!
 - **Profile management** - Import/export Minecraft versions as ZIP files
 - Java (21/25) and container memory settings, plus Minecraft's RAM after modpack imports
 - Built-in system validation ("Doctor" button) with log analysis and fix hints
+- **Host filter** - block hosts, or allow only the ones you tick (see [Host filter](#host-filter))
 - Save preferences for next launch
 - Version and git commit in the title bar, so you know exactly what you're running
 - Optional **tray icon** (KDE, GNOME, XFCE, ...): closing the window hides it to the tray,
@@ -440,6 +441,34 @@ and a failed import removes the files it had added.
 - Isolated from host system
 - All capabilities dropped
 - Resource limits (CPU, memory, processes)
+- Optional host filter: choose which hosts TLauncher and the game can reach
+
+#### Host filter
+
+**⚙ Settings > Host filter...** has two checkbox lists you can add your own hosts to:
+
+- **Block** refuses the ticked hosts. The list starts with hosts TLauncher contacts that
+  nothing seems to need: `securelogger.top`, `securelogger.net`, `advancedrepository.net`
+  and `stat.fastrepo.org`.
+- **Allow only** refuses everything except the ticked hosts. It starts with Mojang and Microsoft
+  login, TLauncher, the mod loaders, Modrinth and CurseForge. Add your Minecraft server.
+
+It's off by default. Subdomains are included and blocked hosts are refused in both modes. Each
+refused host is printed once in the console, so if something stops working you can see what to
+allow. Changes apply the next time TLauncher starts. Images built before 1.4.0 need one
+**Rebuild Image** first; without it TLauncher won't start with the filter on.
+
+From the terminal: `./minecraft.py start --host-filter block`, or in the config file:
+
+```yaml
+host_filter: allow
+blocked_hosts: {stat.fastrepo.org: false}   # untick a default
+allowed_hosts: {play.example.com: true}     # add your own
+```
+
+This filters DNS lookups, not connections: software that connects straight to an IP address or uses
+its own DNS server gets through. It covers the TLauncher container only, not modpack downloads
+made by Craftainer itself.
 
 ### 🎯 Auto-Detection
 

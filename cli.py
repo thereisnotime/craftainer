@@ -88,6 +88,8 @@ def run_start(args):
         saved["memory"] = args.memory
     if getattr(args, "rendering", None):
         saved["rendering"] = args.rendering
+    if getattr(args, "host_filter", None):
+        saved["host_filter"] = args.host_filter
 
     # Step 4: Merge configurations
     config = merge_config(detected, saved)
@@ -757,7 +759,9 @@ def _show_configuration(console, config: dict, detected: dict, saved: dict):
     if not RICH_AVAILABLE:
         print("\nConfiguration:")
         for key, value in config.items():
-            if key == "auto_xhost" or (key == "rendering" and config["display"] != "wslg"):
+            if key in ("auto_xhost", "blocked_hosts", "allowed_hosts") or (
+                key == "rendering" and config["display"] != "wslg"
+            ):
                 continue
             fallback = " (default)" if key in ("java", "memory", "rendering") else " (detected)"
             source = " (saved)" if saved.get(key) else fallback
@@ -777,6 +781,8 @@ def _show_configuration(console, config: dict, detected: dict, saved: dict):
         fallback = "default" if key in ("java", "memory", "rendering") else "detected"
         source = "saved" if saved.get(key) and saved[key] == value else fallback
         table.add_row(key.capitalize(), value, source)
+
+    table.add_row("Host filter", config["host_filter"], "")
 
     console.print(table)
 

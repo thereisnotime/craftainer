@@ -10,7 +10,8 @@ from collections.abc import Callable, Iterator
 from typing import Any
 
 from .composer import build_compose_command, build_compose_env
-from .config import normalize_java
+from .config import HOST_FILTER_DIR, normalize_java
+from .hosts import write_filter_files
 from .packs import pin_installed_packs
 
 IMAGE_NAME = "tlauncher-java"
@@ -99,6 +100,13 @@ class ContainerManager:
             pin_installed_packs()
         except OSError:
             pass
+        try:
+            write_filter_files(self.config, HOST_FILTER_DIR)
+        except OSError as e:
+            # Never start without the filter the user asked for.
+            if output_callback:
+                output_callback(f"Could not write the host filter files: {e}")
+            return False
         # Only logs written after this point count as "this run started".
         self._started_since = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 2))
 

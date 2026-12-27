@@ -17,6 +17,8 @@ One base file plus one overlay per choice, always in this order:
 | Audio   | `compose.audio-pulseaudio.yaml` or `compose.audio-none.yaml` |
 
 On Windows/WSL2, `compose.wslg.yaml` replaces the GPU, display and audio layers.
+`compose.hostfilter.yaml` goes last when the host filter is on. It needs `resolv.conf` and
+`dnsmasq.conf` in `TLAUNCHER_HOST_FILTER_DIR`, which the launcher writes at every start.
 
 Environment variables the files read:
 
@@ -24,6 +26,7 @@ Environment variables the files read:
 |-----------------------|---------|--------------------------------------------------|
 | `TLAUNCHER_JAVA`      | `21`    | Image tag to run (`tlauncher-java:<java>`)       |
 | `TLAUNCHER_MEM_LIMIT` | `8g`    | Container memory cap                             |
+| `TLAUNCHER_HOST_FILTER_DIR` | | Folder with the generated host filter files (`~/.config/minecraft-launcher/host-filter`) |
 | `JAVA2D_PIPELINE`, `JAVAFX_PRISM`, `JAVA_UI_SCALE`, ... | | Launcher rendering tweaks, see the README |
 
 Data lives next to the files: `./home` (Minecraft), `./tlauncher-data` (TLauncher settings

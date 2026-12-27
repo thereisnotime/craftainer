@@ -41,6 +41,9 @@ builds the image with Java 21 and 25 under docker and podman.
 - **Archives are untrusted.** Anything read from a zip/.mrpack/URL goes through
   `core/packs.safe_join()` / `_safe_name()`. Never build a path from archive data or
   metadata directly. Downloads verify size and hashes; HTML responses are refused.
+- **Host filter** (`core/hosts.py`, `compose.hostfilter.yaml`, `entrypoint.sh`): hostnames go into
+  dnsmasq's config, so they must pass `normalize_host()`. It fails closed: if the filter is on
+  but can't run, TLauncher must not start.
 - **TLauncher layout:** TLauncher ignores `gameDir` in `launcher_profiles.json` and fills
   `${game_directory}` with the shared `.minecraft` for every version. So
   `core/packs.pin_game_dir()` writes the folder into the version json itself as the literal
