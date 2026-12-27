@@ -47,3 +47,32 @@ jobs:
     - name: Type check with mypy
       run: |
         .venv/bin/mypy --ignore-missing-imports --no-strict-optional cli.py gui.py minecraft.py core/ ui/
+
+  windows-shortcut:
+    name: Windows shortcut script
+    runs-on: windows-latest
+
+    steps:
+    - uses: actions/checkout@v7
+
+    - name: Create the shortcuts and check what they run
+      shell: powershell
+      run: |
+        $ErrorActionPreference = "Stop"
+        # The runner has no WSLg; the script only needs wslg.exe to exist.
+        $wslg = "$env:ProgramFiles\WSL\wslg.exe"
+        if (-not (Test-Path $wslg)) { New-Item -ItemType File -Path $wslg -Force | Out-Null }
+
+        .\create-shortcut.ps1 -StartMenu -ClonePath '\\wsl.localhost\Ubuntu-24.04\home\me\Games\Minecraft'
+
+        $expected = '-d Ubuntu-24.04 --cd "/home/me/Games/Minecraft" -- ./minecraft.py'
+        $shell = New-Object -ComObject WScript.Shell
+        foreach ($folder in "Desktop", "Programs") {
+            $link = Join-Path ([Environment]::GetFolderPath($folder)) "Craftainer.lnk"
+            if (-not (Test-Path $link)) { throw "$link was not created" }
+            $shortcut = $shell.CreateShortcut($link)
+            if ($shortcut.TargetPath -ne $wslg) { throw "wrong target: $($shortcut.TargetPath)" }
+            if ($shortcut.Arguments -ne $expected) { throw "wrong arguments: $($shortcut.Arguments)" }
+        }
+        Add-Type -AssemblyName System.Drawing
+        New-Object System.Drawing.Icon "$env:LOCALAPPDATA\Craftainer\craftainer.ico" | Out-Null
