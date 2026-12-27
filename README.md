@@ -169,60 +169,116 @@ just run                  # uses the .venv automatically
 
 ### 🪟 Windows Users (WSL2 + WSLg)
 
-> **Status: experimental / needs testing.** This path relies on **WSLg**, the GUI +
-> audio + GPU layer built into WSL2 on Windows 11 (and recent Windows 10). With WSLg
-> you do **not** need VcXsrv/Xming or a manual `DISPLAY` — the launcher auto-detects
-> WSL and uses the `compose.wslg.yaml` overlay (display, audio, and GPU in one).
+> **Status:** tested with podman on Windows 10 22H2 (WSL 2.2.4): the GUI, the image build,
+> modpack import and TLauncher all work. In-game performance and sound still need reports.
 
-**1. Install/update WSL2 (Windows 11 recommended) with Ubuntu:**
+Craftainer's container is a Linux container, so on Windows it runs inside **WSL2**. (Podman for
+Windows does the same thing: it is a client for a Linux VM.) **WSLg**, part of WSL2 on Windows 11
+and Windows 10 22H2, shows the windows and plays the sound, so you do **not** need VcXsrv/Xming or
+a manual `DISPLAY`.
+
+**1. Install WSL2 with Ubuntu 24.04** (PowerShell as Administrator, reboot if it asks):
 
 ```powershell
-wsl --install -d Ubuntu
+wsl --install -d Ubuntu-24.04
 wsl --update          # ensure WSLg is present
-wsl --shutdown        # restart so WSLg initializes
 ```
 
-**2. Inside the WSL2 (Ubuntu) shell, install a container runtime:**
+Ubuntu 22.04 is too old: its podman 3.4 has no `podman compose`.
 
-Either Docker Desktop with WSL integration (<https://docs.docker.com/desktop/wsl/>)
-or podman inside the distro (`sudo apt install podman`).
+<details>
+<summary>Microsoft Store or Windows Update blocked?</summary>
 
-**3. Clone the repository (inside the WSL2 shell):**
+WSL itself has an `.msi` on its [releases page](https://github.com/microsoft/WSL/releases). Then
+download the `ubuntu-24.04.*-wsl-amd64.wsl` image from <https://releases.ubuntu.com/24.04/>, compare
+`Get-FileHash` with the `SHA256SUMS` file there, and import it:
+
+```powershell
+mkdir C:\WSL\Ubuntu-24.04
+wsl --import Ubuntu-24.04 C:\WSL\Ubuntu-24.04 .\ubuntu-24.04.5-wsl-amd64.wsl --version 2
+wsl -d Ubuntu-24.04 -u root
+```
+
+An imported distro logs in as root. Create your user in that root shell (`adduser <name>` and
+`usermod -aG sudo <name>`), then set it as the default in `/etc/wsl.conf`:
+
+```ini
+[user]
+default=<name>
+```
+
+Run `wsl --terminate Ubuntu-24.04` to apply it.
+
+</details>
+
+**2. Inside the Ubuntu shell, install podman and the dependencies:**
 
 ```bash
-# Clone into your Linux home; do NOT clone onto /mnt/c — it breaks file
+sudo apt update
+sudo apt install podman podman-compose git python3-yaml python3-tk python3-rich \
+  python3-questionary fonts-symbola fonts-noto-color-emoji
+```
+
+The two font packages matter: without them the icons in the launcher show up as empty squares.
+Docker Desktop with [WSL integration](https://docs.docker.com/desktop/wsl/) should work instead of
+podman, but is untested.
+
+**3. Clone the repository (inside the Ubuntu shell):**
+
+```bash
+# Clone into your Linux home; do NOT clone onto /mnt/c, it breaks file
 # permissions and the bind mounts. ~/Games is just a suggestion.
 mkdir -p ~/Games && cd ~/Games
 git clone https://github.com/thereisnotime/craftainer Minecraft
 cd Minecraft
 ```
 
-**4. Build the image:**
+**4. Build the image and check the setup:**
 
 ```bash
-just build          # auto-detects docker/podman; or: docker build --build-arg JAVA_VERSION=21 -t tlauncher-java:21 .
+podman build --pull --build-arg JAVA_VERSION=21 -t tlauncher-java:21 -f Containerfile .
+./minecraft.py --no-gui doctor      # should report "Display: wslg"
 ```
 
-> **Note:** all `just` recipes are bash-based, so run them **inside the WSL2 shell**,
-> not from PowerShell/CMD. If you run `just` on native Windows you'll get `sh: not found`;
-> install [Git Bash](https://git-scm.com/download/win) or use WSL2 (recommended).
+> **Note:** the `just` in Ubuntu 24.04 (1.21) is too old for this repo's justfile, so these steps
+> don't use it. If you install a newer one, run it **inside the WSL2 shell**, not from PowerShell/CMD.
 
-**5. Launch (no X server or DISPLAY setup needed — WSLg handles it):**
+**5. Launch:**
 
 ```bash
-just run            # or: ./minecraft.py
+./minecraft.py
 ```
 
-Verify detection first with `./minecraft.py doctor` — it should report
-`Display: wslg`. If it doesn't, you're likely on an old WSL without WSLg; run
-`wsl --update` then `wsl --shutdown` and retry.
+Keep the Craftainer window open while you play: WSL shuts the distro down, and the game with it,
+shortly after the last program started from Windows exits.
 
-**Optional: Create Windows desktop shortcut:**
+**Optional: Start menu and desktop shortcut** (inside the Ubuntu shell, from the clone):
 
-```powershell
-# From PowerShell (run as Administrator):
-.\create-shortcut.ps1
+```bash
+powershell.exe -ExecutionPolicy Bypass -File create-shortcut.ps1 -StartMenu
 ```
+
+Leave out `-StartMenu` for the desktop shortcut only.
+
+**Memory:** WSL2 gets half of the PC's RAM by default, and Craftainer's container cap can't go above
+that. On an 8 GB PC pick the `4g` cap and about 2560 MB of game RAM. To give WSL more, set it in
+`%UserProfile%\.wslconfig` and run `wsl --shutdown`:
+
+```ini
+[wsl2]
+memory=6GB
+```
+
+The container's memory and process limits are not enforced on WSL's default cgroup v1 setup, and
+`doctor` warns about it. The game's own RAM setting is what counts there.
+
+**If something fails:**
+
+- `wsl` says "The file cannot be accessed by the system" over SSH: the Store version can't start
+  there, call `"C:\Program Files\WSL\wsl.exe"` instead.
+- Builds or starts fail right after WSL boots with missing files in `/var/tmp` or `/run/user`: on
+  slow PCs systemd can still be starting. Wait a minute, or turn it off with `systemd=false` under
+  `[boot]` in `/etc/wsl.conf` (rootless podman works without it) and run `wsl --shutdown`.
 
 👉 **See also:** [Manual Compose Guide](RUNBOOK-MANUAL.md) for advanced configuration
 
@@ -421,7 +477,7 @@ Per-display defaults can also be set in the compose overlays
 |-----------------|-------------------|---------|------------|--------|-----------------|
 | Linux (X11)     | Podman, Docker    | ✅      | ✅         | ✅     | Full support    |
 | Linux (Wayland) | Podman, Docker    | ✅      | ✅         | ✅     | Full support (via XWayland) |
-| Windows (WSL2+WSLg) | Docker, Podman | ✅      | ✅ (WSLg)   | ✅ (d3d12) | Needs testing |
+| Windows (WSL2+WSLg) | Docker, Podman | ✅      | ✅ (WSLg)   | ✅ (d3d12) | Works with podman; game performance and audio need testing |
 | macOS           | Docker Desktop    | ❌      | ❌         | ❌     | Not supported   |
 
 ---
@@ -470,7 +526,7 @@ Per-display defaults can also be set in the compose overlays
 |----------------|-------------|------------------------------------|
 | X11            | ✅ Tested   | Full support, auto xhost setup     |
 | Wayland        | ✅ Tested   | Runs via XWayland (KDE Plasma)     |
-| WSLg (WSL2)    | ⚠️ Untested | Auto-detected on WSL; compose.wslg.yaml |
+| WSLg (WSL2)    | ✅ Tested   | Windows 10 22H2; auto-detected, compose.wslg.yaml |
 | X11 forwarding | ✅ Works    | Over SSH with proper DISPLAY setup |
 
 ### Audio Support
@@ -500,7 +556,7 @@ Per-display defaults can also be set in the compose overlays
 - [ ] **Windows WSL2**: Full testing with Docker Desktop
   - [ ] Display/audio via WSLg
   - [ ] GPU acceleration verification
-  - [ ] Desktop shortcut creation (PowerShell script)
+  - [x] Desktop shortcut creation (PowerShell script)
 - [x] **AMD GPU** on Wayland (KDE Plasma)
 - [ ] **Intel GPU**: device passthrough validation
 - [ ] **Wayland**: native Wayland instead of XWayland (blocked on OpenJDK)
