@@ -106,7 +106,13 @@ class ContainerManager:
             if detached:
                 # For detached mode, just run and return
                 result = subprocess.run(cmd, capture_output=True, text=True, env=env)
-                return result.returncode == 0
+                if result.returncode == 0 and self._stays_running():
+                    return True
+                if output_callback:
+                    for line in result.stdout.splitlines() + result.stderr.splitlines():
+                        output_callback(line)
+                    output_callback(f"Container state: {self._state() or 'not created'}")
+                return False
             # For interactive mode, stream output
             self.process = subprocess.Popen(
                 cmd,
@@ -159,6 +165,27 @@ class ContainerManager:
             if output_callback:
                 output_callback(f"Error starting container: {str(e)}")
             return False
+
+    def _state(self) -> str:
+        """The container's state ('running', 'created', 'exited', ...), '' if there is none."""
+        cmd = [self.config["runtime"], "container", "inspect", "-f", "{{.State.Status}}"]
+        try:
+            result = subprocess.run(
+                [*cmd, CONTAINER_NAME], capture_output=True, text=True, timeout=10
+            )
+        except (subprocess.TimeoutExpired, OSError):
+            return ""
+        return result.stdout.strip().lower() if result.returncode == 0 else ""
+
+    def _stays_running(self, settle: float = 2.0) -> bool:
+        """
+        Whether a detached start really worked. podman-compose exits 0 even when the
+        container never starts, or dies right away.
+        """
+        if self._state() != "running":
+            return False
+        time.sleep(settle)
+        return self._state() == "running"
 
     def _poll_started(
         self,
@@ -304,9 +331,9 @@ class ContainerManager:
             )
 
             if result.returncode == 0:
-                # Parse output to determine if container is running
+                # `compose ps` may also list containers that never started or have exited
                 output = result.stdout.strip()
-                running = bool(output and "tlauncher" in output.lower())
+                running = self._state() == "running"
 
                 return {"running": running, "output": output}
             return {"running": False, "error": result.stderr}
