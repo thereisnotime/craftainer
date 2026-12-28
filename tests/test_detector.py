@@ -1,4 +1,5 @@
 import subprocess
+from types import SimpleNamespace
 
 import pytest
 
@@ -222,3 +223,10 @@ def test_detection_survives_unrunnable_tools(monkeypatch, tmp_path, exc):
     assert detector.detect_audio() == "none"
     assert detector._get_gpu_details("amd") == "AMD GPU"
     assert detector._get_audio_details() == "No audio detected"
+
+
+def test_lspci_intel_not_mistaken_for_amd(monkeypatch):
+    # "VGA compatible controller" contains "ati"
+    out = "00:02.0 VGA compatible controller: Intel Corporation UHD Graphics 620 (rev 07)\n"
+    monkeypatch.setattr(detector.subprocess, "run", lambda *a, **k: SimpleNamespace(stdout=out))
+    assert detector._lspci_gpu_vendor() == "intel"

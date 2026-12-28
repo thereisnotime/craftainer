@@ -84,7 +84,7 @@ def _lspci_gpu_vendor() -> str:
             continue
         if any(k in lowered for k in ("nvidia", "geforce", "quadro", "rtx")):
             return "nvidia"
-        if any(k in lowered for k in ("amd", "radeon", "ati")):
+        if re.search(r"\b(amd|radeon|ati)\b", lowered):
             return "amd"
         if "intel" in lowered:
             return "intel"
