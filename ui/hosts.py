@@ -1,6 +1,7 @@
 """Host filter dialog: which hosts TLauncher and the game may reach."""
 
 import tkinter as tk
+from functools import partial
 from tkinter import messagebox, ttk
 
 from core.config import load_config, save_config
@@ -19,7 +20,7 @@ class HostList(ttk.LabelFrame):
         toggles = ttk.Frame(self)
         toggles.pack(fill=tk.X, pady=(0, 8))
         for text, state in (("Check all", True), ("Uncheck all", False)):
-            ttk.Button(toggles, text=text, command=lambda s=state: self.set_all(s)).pack(
+            ttk.Button(toggles, text=text, command=partial(self.set_all, state)).pack(
                 side=tk.LEFT, padx=(0, 8)
             )
 
