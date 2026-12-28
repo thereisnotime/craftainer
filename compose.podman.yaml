@@ -4,3 +4,8 @@
 services:
   tlauncher:
     userns_mode: keep-id
+
+# podman-compose 1.x puts services in a pod by default, and podman refuses
+# --userns together with --pod. Docker Compose ignores x- keys.
+x-podman:
+  in_pod: false
