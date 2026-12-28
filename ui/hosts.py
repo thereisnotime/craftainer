@@ -16,6 +16,13 @@ class HostList(ttk.LabelFrame):
         self._notes = dict(presets)
         self._vars: dict[str, tk.BooleanVar] = {}
 
+        toggles = ttk.Frame(self)
+        toggles.pack(fill=tk.X, pady=(0, 8))
+        for text, state in (("Check all", True), ("Uncheck all", False)):
+            ttk.Button(toggles, text=text, command=lambda s=state: self.set_all(s)).pack(
+                side=tk.LEFT, padx=(0, 8)
+            )
+
         area = ttk.Frame(self)
         area.pack(fill=tk.BOTH, expand=True)
         self._canvas = tk.Canvas(area, width=400, height=300, bg=bg, highlightthickness=0)
@@ -91,6 +98,10 @@ class HostList(ttk.LabelFrame):
         self._canvas.update_idletasks()
         self._canvas.yview_moveto(1.0)
         return True
+
+    def set_all(self, enabled: bool):
+        for var in self._vars.values():
+            var.set(enabled)
 
     def values(self) -> dict[str, bool]:
         return {host: bool(var.get()) for host, var in self._vars.items()}

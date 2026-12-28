@@ -445,7 +445,8 @@ and a failed import removes the files it had added.
 
 #### Host filter
 
-**⚙ Settings > Host filter...** has two checkbox lists you can add your own hosts to:
+**⚙ Settings > Host filter...** has two checkbox lists you can add your own hosts to, each with
+**Check all** and **Uncheck all** buttons:
 
 - **Block** refuses the ticked hosts. The list starts with hosts TLauncher contacts that
   nothing seems to need: `securelogger.top`, `securelogger.net`, `advancedrepository.net`
@@ -472,8 +473,8 @@ other hosts:
 1. With the filter off, start TLauncher, launch the version you play and join the server once, so
    the game files, libraries and Java are all downloaded.
 2. Close TLauncher.
-3. In **Host filter...** choose **Allow only**, untick every default host and add your server's
-   hostname. The config file equivalent has to untick each default by name (`false`).
+3. In **Host filter...** choose **Allow only**, click **Uncheck all** on the allowed list and add
+   your server's hostname. The config file equivalent has to untick each default by name (`false`).
 4. Start again.
 
 While locked, TLauncher can't update itself, download other versions or load skins. If it won't
