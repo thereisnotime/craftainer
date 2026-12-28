@@ -466,6 +466,21 @@ blocked_hosts: {stat.fastrepo.org: false}   # untick a default
 allowed_hosts: {play.example.com: true}     # add your own
 ```
 
+**Lock it to one server.** Once everything is downloaded, you can cut the launcher off from all
+other hosts:
+
+1. With the filter off, start TLauncher, launch the version you play and join the server once, so
+   the game files, libraries and Java are all downloaded.
+2. Close TLauncher.
+3. In **Host filter...** choose **Allow only**, untick every default host and add your server's
+   hostname. The config file equivalent has to untick each default by name (`false`).
+4. Start again.
+
+While locked, TLauncher can't update itself, download other versions or load skins. If it won't
+start or launch the game, the console shows which host it was refused; allow that one. Turn the
+filter off again before you switch versions or update to a pack that needs a new mod loader.
+Importing and updating modpacks in Craftainer is not affected.
+
 This filters DNS lookups, not connections: software that connects straight to an IP address or uses
 its own DNS server gets through. It covers the TLauncher container only, not modpack downloads
 made by Craftainer itself.
