@@ -3,7 +3,7 @@ name = "craftainer"
 version = "1.4.3"
 description = "Run Minecraft launchers (TLauncher today) in a rootless container"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 license = {text = "MIT"}
 authors = [
     {name = "Craftainer contributors"}
@@ -14,11 +14,11 @@ classifiers = [
     "License :: OSI Approved :: MIT License",
     "Operating System :: POSIX :: Linux",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Topic :: Games/Entertainment",
 ]
 
@@ -55,8 +55,8 @@ pythonpath = ["."]
 addopts = "-ra"
 
 [tool.ruff]
-# Oldest supported Python (Ubuntu 22.04 ships 3.10)
-target-version = "py310"
+# Oldest supported Python (Debian 12 ships 3.11)
+target-version = "py311"
 
 # Line length (default: 88, matching Black)
 line-length = 100
@@ -124,7 +124,7 @@ skip-magic-trailing-comma = false
 docstring-code-format = true
 
 [tool.mypy]
-python_version = "3.10"
+python_version = "3.11"
 warn_return_any = true
 warn_unused_configs = true
 disallow_untyped_defs = false

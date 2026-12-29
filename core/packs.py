@@ -26,7 +26,7 @@ import urllib.request
 import zipfile
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -449,7 +449,7 @@ def upsert_profile(home: Path, name: str, version_id: str, game_dir: Path | None
     """Add or update a TLauncher profile by name. Returns the profile id."""
     data = _load_profiles(home)
     profiles = data.setdefault("profiles", {})
-    now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+    now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%S.000Z")
 
     profile_id = next((pid for pid, p in profiles.items() if p.get("name") == name), None)
     if profile_id is None:
