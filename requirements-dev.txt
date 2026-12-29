@@ -7,13 +7,13 @@
 -r requirements.txt
 
 # Linting and formatting
-ruff>=0.1.0            # Fast Python linter and formatter (replaces flake8, black, isort)
+ruff>=0.17            # Fast Python linter and formatter (replaces flake8, black, isort)
 
 # Type checking
-mypy>=1.0.0            # Static type checker
+mypy>=2.0            # Static type checker
 
 # Testing
-pytest>=7.0.0          # Unit tests in tests/ (run with: just test)
+pytest>=9.0          # Unit tests in tests/ (run with: just test)
 # pytest-cov>=4.0.0
 
 # Documentation

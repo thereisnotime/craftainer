@@ -23,22 +23,22 @@ classifiers = [
 ]
 
 dependencies = [
-    "PyYAML>=5.4",
+    "PyYAML>=6.0",
 ]
 
 [project.optional-dependencies]
 cli = [
-    "rich>=10.0.0",
-    "questionary>=1.10.0",
+    "rich>=13.0",
+    "questionary>=2.0",
 ]
 tray = [
-    "pystray>=0.17",
-    "pillow>=9.0",
+    "pystray>=0.19",
+    "pillow>=10.0",
 ]
 dev = [
-    "ruff>=0.1.0",
-    "mypy>=1.0.0",
-    "pytest>=7.0.0",
+    "ruff>=0.17",
+    "mypy>=2.0",
+    "pytest>=9.0",
 ]
 
 [project.urls]
